@@ -2,7 +2,6 @@
  "task": "move_stapler_pad",
  "seed": 100133,
  "condition": "distractor_between_3",
- "expert_ok": true,
  "modifiers": {
   "distractors": [
    {

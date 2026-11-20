@@ -90,7 +90,7 @@ def verify(a):
             bad += not match
             msg += f", {len(placed)} distractors, matches scene file: {match}"
         if a.expert:
-            msg += f", expert success: {ok}" + (f" (stored: {stored['expert_ok']})" if stored else "")
+            msg += f", expert success: {ok}"
         print(msg, flush=True)
     print(f"checked {len(seeds[:a.n or None])} seeds, {bad} differ from their scene file")
     return bad
@@ -117,7 +117,7 @@ def sample(a):
         with open(path, "w") as f: json.dump(spec, f, indent=1)
         # replay the file: settled poses, and whether the scripted expert still solves the scene
         snap, _, ok = build(a.task, seed, {**sep, "ZW_SCENE": path}, expert=True)
-        spec.update(expert_ok=ok, scene=snap)
+        spec.update(scene=snap)
         with open(path, "w") as f: json.dump(spec, f, indent=1)
         n_between = sum(1 for d in placed if d.get("between"))
         print(f"{a.task} seed {seed}: {len(placed)} distractors ({n_between} on the path), expert success: {ok}", flush=True)

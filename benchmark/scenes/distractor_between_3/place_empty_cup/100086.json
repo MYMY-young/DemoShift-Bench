@@ -2,7 +2,6 @@
  "task": "place_empty_cup",
  "seed": 100086,
  "condition": "distractor_between_3",
- "expert_ok": true,
  "modifiers": {
   "distractors": [
    {

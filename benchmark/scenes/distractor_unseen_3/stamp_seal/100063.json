@@ -2,7 +2,6 @@
  "task": "stamp_seal",
  "seed": 100063,
  "condition": "distractor_unseen_3",
- "expert_ok": true,
  "modifiers": {
   "distractors": [
    {

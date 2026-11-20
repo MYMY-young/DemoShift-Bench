@@ -2,7 +2,6 @@
  "task": "place_bread_basket",
  "seed": 100039,
  "condition": "distractor_unseen_3",
- "expert_ok": true,
  "modifiers": {
   "distractors": [
    {

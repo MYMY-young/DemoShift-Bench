@@ -2,7 +2,6 @@
  "task": "open_microwave",
  "seed": 100040,
  "condition": "distractor_seen_3",
- "expert_ok": false,
  "modifiers": {
   "distractors": [
    {

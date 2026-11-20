@@ -2,7 +2,6 @@
  "task": "place_object_scale",
  "seed": 100319,
  "condition": "distractor_between_3",
- "expert_ok": true,
  "modifiers": {
   "distractors": [
    {

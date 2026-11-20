@@ -2,7 +2,6 @@
  "task": "stack_blocks_three",
  "seed": 100006,
  "condition": "distractor_between_3",
- "expert_ok": true,
  "modifiers": {
   "distractors": [
    {
