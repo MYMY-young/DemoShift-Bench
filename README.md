@@ -215,21 +215,21 @@ Score in %, mean over the seven tasks.
 | Condition | Zero-WAM | WorldScape + Caption | GPT-6 Astra | Claude Opus 5.5 |
 |---|---|---|---|---|
 | Human demo (reference) | 39.9 | 36.2 | 67.1 | 68.6 |
-| Top view | 44.0 | 38.1 | 77.1 | 74.3 |
-| Close third-person | 35.7 | 30.5 | 72.9 | 62.9 |
-| Distant third-person | 36.6 | 43.8 | 68.6 | 75.7 |
-| Handheld moving | 34.3 | 38.1 | 62.9 | 67.1 |
-| 2x speed | 4.9 | 17.1 | 44.3 | 34.3 |
-| 0.5x speed | 10.9 | 8.1 | 20.0 | 18.6 |
-| Distractors in the demo | 36.0 | 35.2 | 61.4 | 70.0 |
+| Top-View | 44.0 | 38.1 | 77.1 | 74.3 |
+| Close 3rd-Person | 35.7 | 30.5 | 72.9 | 62.9 |
+| Distant 3rd-Person | 36.6 | 43.8 | 68.6 | 75.7 |
+| Handheld Moving | 34.3 | 38.1 | 62.9 | 67.1 |
+| 2x Speed Instruction | 4.9 | 17.1 | 44.3 | 34.3 |
+| 0.5x Speed Instruction| 10.9 | 8.1 | 20.0 | 18.6 |
+| Distractors in the Demo | 36.0 | 35.2 | 61.4 | 70.0 |
 | Object ambiguity (seen) | 30.9 | 28.1 | 64.3 | 70.0 |
 | Object ambiguity (unseen) | 32.6 | 30.0 | 60.0 | 62.9 |
 | Instance ambiguity | 19.4 | 10.0 | 52.9 | 70.0 |
 | Repeat | 2.9 | 0.0 | 28.6 | 42.9 |
-| No collision | 10.0 | 1.0 | 8.6 | 12.9 |
+| No Collision | 10.0 | 1.0 | 8.6 | 12.9 |
 | Arm | 32.3 | 29.5 | 70.0 | 64.3 |
-| Ignore video | 23.1 | -- | 65.7 | 62.9 |
-| Ignore instruction | 41.7 | -- | 70.0 | 64.3 |
+| Random video | 23.1 | -- | 65.7 | 62.9 |
+| Random instruction | 41.7 | -- | 70.0 | 64.3 |
 
 Episodes per task: Zero-WAM 50, WorldScape 30, VLM agents 10.
 
