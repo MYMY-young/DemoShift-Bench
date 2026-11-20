@@ -35,7 +35,6 @@ ap.add_argument("--backend", default="codex", choices=["codex", "claude"])
 ap.add_argument("--model", default="gpt-6-astra"); ap.add_argument("--effort", default="high")
 ap.add_argument("--ignore_done", action="store_true", help="a done answer does not end the episode; only task success or the call budget do")
 ap.add_argument("--no_early_stop", action="store_true", help="repeat instruction: run to the call budget and count completions")
-ap.add_argument("--tell_time", action="store_true", help="speed instruction: state the elapsed robot time in every query")
 a = ap.parse_args()
 a.out = os.path.abspath(a.out); os.makedirs(a.out, exist_ok=True)
 TMP = tempfile.gettempdir()  # the clients run outside any project directory
@@ -320,7 +319,7 @@ for seed in seeds:
                          if nd else "")
             mem_part = "".join(f"Image {nd + 1 + j} is the head view at call {m['call']}; your answer then was {m['answer']} and the result: {m['fb']}.\n"
                                for j, m in enumerate(recent))
-            instruction = a.instruction + (f" Robot time elapsed so far: {log.steps / 250:.1f} s." if a.tell_time else "")
+            instruction = a.instruction
             prompt = PROMPT.format(demo_part=demo_part, instruction=instruction, tz=TABLE_Z, cur_idx=len(images) - 1, wrist_idx=len(images),
                                    W=cur.shape[1], H=cur.shape[0], cam=camera_note(obs), mem_part=mem_part, state=fmt_state(st),
                                    lpx=project([st["left"][k] for k in "xyz"], obs), rpx=project([st["right"][k] for k in "xyz"], obs),

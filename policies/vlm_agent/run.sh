@@ -34,10 +34,7 @@ esac
 calls=15
 case "$task" in open_microwave|stack_blocks_three) calls=20 ;; esac
 extra=()
-case "$unit" in
-  text_speed_slow*) calls=$((calls * 2)); extra+=(--tell_time) ;;
-  text_speed_*) extra+=(--tell_time) ;;
-esac
+case "$unit" in text_speed_slow*) calls=$((calls * 2)) ;; esac  # 0.5x speed: doubled query budget
 [ -n "$ZW_NO_EARLY_STOP" ] && extra+=(--no_early_stop)
 
 export ROBOTWIN_ROOT
