@@ -20,7 +20,6 @@ This repository contains:
 4. [Scoring](#scoring)
 5. [Reference results](#reference-results)
 6. [Repository layout](#repository-layout)
-7. [Troubleshooting](#troubleshooting)
 
 ## Tasks and conditions
 
@@ -166,8 +165,7 @@ WorldScape runs the first 30 seeds of each task (`EPISODES=30`).
 
 The agent sees the demonstration, its caption, the instruction and the robot's camera image. It answers with
 end-effector targets, and the robot executes them. One answer is one call. The budget is 15 calls (20 for
-`open_microwave` and `stack_blocks_three`), doubled for 0.5x speed. For the speed conditions the agent is also told the
-elapsed robot time at every call.
+`open_microwave` and `stack_blocks_three`), doubled for 0.5x speed.
 
 No server is needed. Log in to the agent's command-line tool (Codex CLI for Astra, Claude Code for Opus), then:
 
@@ -256,16 +254,6 @@ Episodes per task: Zero-WAM 50, WorldScape 30, VLM agents 10.
 | `policies/worldscape/` | policy server, run script |
 | `policies/vlm_agent/` | agent loop, run script |
 | `setup/` | patches for RoboTwin and Zero-WAM, OIDN loader for SAPIEN |
-
-## Troubleshooting
-
-**Noisy images on RTX 50-series (Blackwell) GPUs.** SAPIEN ships OIDN 2.0.1, which does not support these GPUs, so
-the denoiser is skipped. Install OIDN 2.3.3, copy `setup/sapien_oidn_tricks.py` over `sapien/_oidn_tricks.py` in the
-`robotwin` environment, and set `SAPIEN_OIDN_DIR` to the `lib/` directory of OIDN 2.3.3.
-
-**`Warp CUDA error 36` at start-up.** This message is harmless.
-
-**Zero-WAM runs out of memory.** Its memory grows during long episodes. Run one server per GPU.
 
 ## License
 
