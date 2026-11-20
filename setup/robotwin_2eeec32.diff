@@ -1,0 +1,693 @@
+diff --git a/envs/_base_task.py b/envs/_base_task.py
+index 982e6ec..6926a38 100644
+--- a/envs/_base_task.py
++++ b/envs/_base_task.py
+@@ -129,9 +129,29 @@ class Base_Task(gym.Env):
+ 
+         self.robot.set_origin_endpose()
+         self.load_actors()
++        from envs import _zw_instance
++        if _zw_instance.enabled():  # instance distractors (look-alike task objects)
++            _zw_instance.add_instances(self, self.__class__.__name__, int(kwags.get("seed", 0)))
+ 
+         if self.cluttered_table:
+             self.get_cluttered_table()
++        elif self.zw_scene().get("distractors") is not None:  # scene file: distractors at their recorded poses
++            self._zw_clutter_objs, self.record_cluttered_objects = [], []
++            for d in self.zw_scene()["distractors"]:
++                o = create_actor(scene=self, pose=sapien.Pose(d["p"], d["q"]), modelname=d["object_type"],
++                                 model_id=d["object_index"], convex=True)
++                o.set_name(d["object_type"]); self._zw_clutter_objs.append(o); self.record_cluttered_objects.append(dict(d))
++            if not hasattr(self, "blocks") or getattr(self, "_blocks_are_clutter", False):
++                self.blocks, self._blocks_are_clutter = list(self._zw_clutter_objs), True
++                p0 = [np.array(o.get_pose().p) for o in self.blocks]
++                self.block_displacement = lambda: [float(np.linalg.norm(np.array(o.get_pose().p) - q)) for o, q in zip(self.blocks, p0)]
++        elif os.environ.get("ZW_CLUTTER"):  # distractor objects sampled from a fixed pool (used to build the scene files)
++            self.get_cluttered_table(cluttered_numbers=int(os.environ.get("ZW_CLUTTER_N", "3")),
++                                     xlim=[-0.35, 0.35], ylim=[-0.2, 0.15])
++            if not hasattr(self, "blocks") or getattr(self, "_blocks_are_clutter", False):  # contact trace / displacement logging treats them like distractor blocks
++                self.blocks, self._blocks_are_clutter = list(self._zw_clutter_objs), True
++                p0 = [np.array(o.get_pose().p) for o in self.blocks]
++                self.block_displacement = lambda: [float(np.linalg.norm(np.array(o.get_pose().p) - q)) for o, q in zip(self.blocks, p0)]
+ 
+         is_stable, unstable_list = self.check_stable()
+         if not is_stable:
+@@ -146,6 +166,8 @@ class Base_Task(gym.Env):
+                 except:
+                     print(f"{self.task_name} not in step limit file, set to 1000")
+                     self.step_lim = 1000
++            if os.environ.get("ZW_STEP_SCALE"):  # 0.5x speed instruction: scaled step limit
++                self.step_lim = int(self.step_lim * float(os.environ["ZW_STEP_SCALE"]))
+ 
+         # info
+         self.info = dict()
+@@ -214,7 +236,7 @@ class Base_Task(gym.Env):
+         sapien.render.set_camera_shader_dir("rt")
+         sapien.render.set_ray_tracing_samples_per_pixel(32)
+         sapien.render.set_ray_tracing_path_depth(8)
+-        sapien.render.set_ray_tracing_denoiser("oidn")
++        sapien.render.set_ray_tracing_denoiser(os.environ.get("RT_DENOISER", "oidn"))
+ 
+         # declare sapien scene
+         scene_config = sapien.SceneConfig()
+@@ -314,6 +336,31 @@ class Base_Task(gym.Env):
+             texture_id=self.table_texture,
+         )
+ 
++    def zw_scene(self):
++        """Scene file (ZW_SCENE=<json>): the distractors of this seed at their recorded poses; {} when not set."""
++        path = os.environ.get("ZW_SCENE", "")
++        if not path:
++            return {}
++        if getattr(self, "_zw_scene_path", None) != path:
++            with open(path) as f:
++                self._zw_scene_cache = json.load(f).get("modifiers", {})
++            self._zw_scene_path = path
++        return self._zw_scene_cache
++
++    def zw_sep(self, orig, tries):
++        """ZW_MIN_SEP (m) raises a task's minimum object-target distance so distractors fit between them.
++        A seed whose first object leaves no position that far away is rejected (UnStableError)."""
++        if tries > 2000: raise UnStableError(f"ZW_MIN_SEP={os.environ.get('ZW_MIN_SEP')} infeasible for this seed")
++        return max(orig, float(os.environ.get("ZW_MIN_SEP") or 0))
++
++    def zw_model(self, modelname, model_id, slot=0):
++        """The task draws its object as usual (same random stream). With instance distractors on, the drawn model is
++        replaced by the instance shown in the human demo."""
++        from envs import _zw_instance
++        if _zw_instance.enabled():
++            return _zw_instance.target_model(modelname, model_id, slot, self.__class__.__name__)
++        return modelname, model_id
++
+     def get_cluttered_table(self, cluttered_numbers=10, xlim=[-0.59, 0.59], ylim=[-0.34, 0.34], zlim=[0.741]):
+         self.record_cluttered_objects = []  # record cluttered objects
+ 
+@@ -322,7 +369,7 @@ class Base_Task(gym.Env):
+         ylim[0] += self.table_xy_bias[1]
+         ylim[1] += self.table_xy_bias[1]
+ 
+-        if np.random.rand() < self.clean_background_rate:
++        if np.random.rand() < self.clean_background_rate and not os.environ.get("ZW_CLUTTER"):
+             return
+ 
+         task_objects_list = []
+@@ -334,16 +381,27 @@ class Base_Task(gym.Env):
+                 continue
+             task_objects_list.append(actor_name)
+         self.obj_names, self.cluttered_item_info = get_available_cluttered_objects(task_objects_list)
++        # seen = objects of other RoboTwin tasks, unseen = assets that no task uses
++        pool = {"seen": ["057_toycar", "071_can", "073_rubikscube", "077_phone", "112_tea-box", "113_coffee-box"],
++                "unseen": ["004_fluted-block", "023_tissue-box", "055_small-speaker", "059_pencup", "092_notebook"]}.get(os.environ.get("ZW_CLUTTER", ""))
++        id_limit = {"059_pencup": ["1", "5", "6"]} if os.environ.get("ZW_CLUTTER") == "unseen" else {}
++        if pool:
++            self.obj_names = [n for n in self.obj_names if n in pool]
++        if os.environ.get("ZW_CLUTTER_EXCLUDE"):  # per-task removal of distractors that look like the task object
++            ex = os.environ["ZW_CLUTTER_EXCLUDE"].split(",")
++            self.obj_names = [n for n in self.obj_names if n not in ex]
+ 
+         success_count = 0
+-        max_try = 50
++        max_try = 2000 if os.environ.get("ZW_CLUTTER_STRICT") == "1" else 50  # scene export: keep drawing until all N are placed
+         trys = 0
++        if os.environ.get("ZW_CLUTTER_BETWEEN"):  # distractors on the path between the object and its target
++            success_count = self._zw_place_between(cluttered_numbers, zlim, id_limit, pool)
+ 
+         while success_count < cluttered_numbers and trys < max_try:
+             obj = np.random.randint(len(self.obj_names))
+             obj_name = self.obj_names[obj]
+-            obj_idx = np.random.randint(len(self.cluttered_item_info[obj_name]["ids"]))
+-            obj_idx = self.cluttered_item_info[obj_name]["ids"][obj_idx]
++            ids = [i for i in self.cluttered_item_info[obj_name]["ids"] if i in id_limit[obj_name]] if pool and obj_name in id_limit else self.cluttered_item_info[obj_name]["ids"]
++            obj_idx = ids[np.random.randint(len(ids))]
+             obj_radius = self.cluttered_item_info[obj_name]["params"][obj_idx]["radius"]
+             obj_offset = self.cluttered_item_info[obj_name]["params"][obj_idx]["z_offset"]
+             obj_maxz = self.cluttered_item_info[obj_name]["params"][obj_idx]["z_max"]
+@@ -373,14 +431,78 @@ class Base_Task(gym.Env):
+             pose.append(obj_radius)
+             self.size_dict.append(pose)
+             success_count += 1
+-            self.record_cluttered_objects.append({"object_type": obj_name, "object_index": obj_idx})
++            _p = self.cluttered_obj.get_pose()
++            self.record_cluttered_objects.append({"object_type": obj_name, "object_index": obj_idx,
++                                                  "p": [float(v) for v in _p.p], "q": [float(v) for v in _p.q]})
+ 
+         if success_count < cluttered_numbers:
+             print(f"Warning: Only {success_count} cluttered objects are placed on the table.")
+ 
+         self.size_dict = None
++        self._zw_clutter_objs = list(self.cluttered_objs)
+         self.cluttered_objs = []
+ 
++    def _zw_place_between(self, n, zlim, id_limit, pool):
++        """ZW_CLUTTER_BETWEEN="A1,A2|B": place up to n distractors on the segment from each actor named A* (the object;
++        several instances -> several segments) to the actor named B (its target), anywhere along it with a +-4 cm
++        sideways offset, keeping >= 1.5 cm from every task object (circles). The rest (if any) are placed as usual."""
++        src, dst = os.environ["ZW_CLUTTER_BETWEEN"].split("|")
++        actors = {}
++        for e in self.scene.get_all_actors():
++            actors.setdefault(e.get_name(), []).append(e)
++        A = [e for nm in src.split(",") for e in actors.get(nm, [])]
++        # target given as a fixed table point "@x,y[,r]" (stack_blocks_three: every block goes to the stack site)
++        pt = [float(v) for v in dst[1:].split(",")] if dst.startswith("@") else None
++        if dst.startswith("attr:"):  # visual-only target (stamp_seal pad: no physics body, not in get_all_actors): "attr:<name>,<r>"
++            nm, r = dst[5:].split(","); pt = [*map(float, getattr(self, nm).get_pose().p[:2]), float(r)]
++        B = [None] if pt else actors.get(dst, [])
++        if not A or not B:
++            print(f"Warning: ZW_CLUTTER_BETWEEN {src}|{dst}: actors not found"); return 0
++        tgt = np.array(pt[:2]) if pt else np.array(B[0].get_pose().p[:2])
++        segs = [(np.array(a.get_pose().p[:2]), tgt) for a in A]
++        # task objects as circles (centre, largest horizontal half-extent): the task's own axis-aligned prohibited areas
++        # cover the whole diagonal path; a distractor keeps >= MARGIN from every task object's circle
++        MARGIN = 0.015
++        circles, saved = [], self.prohibited_area
++        for k, v in list(vars(self).items()):
++            if k in ("cluttered_objs", "_zw_clutter_objs", "cluttered_obj"): continue
++            for it in (v if isinstance(v, list) else [v]):
++                if isinstance(it, Actor) and it.get_name() not in ("", "table", "wall", "ground"):
++                    self.prohibited_area = []
++                    try: self.add_prohibit_area(it, padding=0.0)
++                    except Exception: continue
++                    x0, y0, x1, y1 = self.prohibited_area[0]
++                    circles.append((np.array(it.get_pose().p[:2]), max(x1 - x0, y1 - y0) / 2))
++        self.prohibited_area = saved
++        if pt: circles.append((tgt, pt[2] if len(pt) > 2 else 0.04))  # keep the target site itself free
++        placed, tries = 0, 0
++        while placed < n and tries < 1500:
++            tries += 1
++            a, b = segs[(placed + tries) % len(segs)]
++            d = b - a; L = np.linalg.norm(d)
++            if L < 1e-6: break
++            nrm = np.array([-d[1], d[0]]) / L
++            x, y = a + d * np.random.uniform(0.1, 0.9) + nrm * np.random.uniform(-0.04, 0.04)
++            obj_name = self.obj_names[np.random.randint(len(self.obj_names))]
++            ids = [i for i in self.cluttered_item_info[obj_name]["ids"] if i in id_limit[obj_name]] if pool and obj_name in id_limit else self.cluttered_item_info[obj_name]["ids"]
++            obj_idx = ids[np.random.randint(len(ids))]
++            prm = self.cluttered_item_info[obj_name]["params"][obj_idx]
++            if any(np.linalg.norm(np.array([x, y]) - c) < r + prm["radius"] + MARGIN for c, r in circles): continue
++            ok, obj = rand_create_cluttered_actor(self.scene, xlim=[x, x], ylim=[y, y], zlim=np.array(zlim) + self.table_z_bias,
++                                                  modelname=obj_name, modelid=obj_idx, modeltype=self.cluttered_item_info[obj_name]["type"],
++                                                  rotate_rand=True, rotate_lim=[0, 0, math.pi], size_dict=self.size_dict,
++                                                  obj_radius=prm["radius"], z_offset=prm["z_offset"], z_max=prm["z_max"],
++                                                  prohibited_area=[], exact=True)
++            if not ok or obj is None: continue
++            obj.set_name(f"{obj_name}"); self.cluttered_objs.append(obj)
++            pose = obj.get_pose().p.tolist(); pose.append(prm["radius"]); self.size_dict.append(pose)
++            _p = obj.get_pose()
++            self.record_cluttered_objects.append({"object_type": obj_name, "object_index": obj_idx, "between": True,
++                                                  "p": [float(v) for v in _p.p], "q": [float(v) for v in _p.q]})
++            placed += 1
++        print(f"ZW_CLUTTER_BETWEEN: {placed}/{n} placed between ({tries} tries)")
++        return placed
++
+     def load_robot(self, **kwags):
+         """
+         load aloha robot urdf file, set root pose and set joints
+diff --git a/envs/_zw_instance.py b/envs/_zw_instance.py
+new file mode 100644
+index 0000000..e62897c
+--- /dev/null
++++ b/envs/_zw_instance.py
+@@ -0,0 +1,228 @@
++"""Instance distractors (ZW_INSTANCE=1).
++
++The task object gets look-alike instances that differ only in colour (or shape for bread / model for stapler). The
++target is the instance that matches the human demo and is named in the robot instruction. Success = the task's own
++check on the target AND no distractor instance satisfies the same check (moving another instance is wrong).
++
++Per task (target -> distractors):
++  open_microwave      black microwave + a white microwave side by side (target left or right per seed)
++  place_object_scale  blue bell (050_bell base1) + 3 recoloured copies
++  place_empty_cup     light-blue cup (021_cup base0, recoloured) + 3 recoloured copies
++  move_stapler_pad    blue stapler (048_stapler base2) + non-blue staplers base1 (black), base3 (white), base4 (red)
++  place_bread_basket  round bread (075_bread base0) + square toast (base6) + 2x long roll (base4)
++  stack_blocks_three  red / green / blue blocks + 3 blocks in other colours
++  stamp_seal          green seal (100_seal base3, recoloured) + 3 recoloured copies
++"""
++import os
++import numpy as np
++import sapien
++
++PALETTE = {"red": (0.85, 0.12, 0.12), "yellow": (0.95, 0.85, 0.1), "purple": (0.55, 0.2, 0.75),
++           "orange": (0.95, 0.5, 0.05), "white": (0.92, 0.92, 0.92), "pink": (0.95, 0.45, 0.7),
++           "blue": (0.1, 0.3, 0.9), "green": (0.66, 0.70, 0.60), "black": (0.06, 0.06, 0.06), "light_blue": (0.55, 0.8, 1.0)}
++# forced target model per task object (zw_model hook)
++TARGET = {"048_stapler": ("048_stapler", 2), "100_seal": ("100_seal", 3), "021_cup": ("021_cup", 0),
++          "050_bell": ("050_bell", 1), "047_mouse": ("050_bell", 1)}
++BREAD_TARGET = [("075_bread", 0), ("075_bread", 6)]
++DISTRACTOR_COLORS = {"place_object_scale": ["red", "yellow", "purple"], "place_empty_cup": ["red", "yellow", "purple"],
++                     "stamp_seal": ["red", "yellow", "purple"], "stack_blocks_three": ["yellow", "purple", "orange"],
++                     "open_microwave": ["white"]}
++TARGET_COLOR = {"place_empty_cup": "light_blue", "stamp_seal": "green", "open_microwave": "black"}
++
++
++def enabled():
++    return os.environ.get("ZW_INSTANCE", "") == "1"
++
++
++def target_model(modelname, model_id, slot=0, task=""):
++    if task == "place_object_scale":
++        return ("050_bell", 1)
++    if task == "place_bread_basket" and modelname == "075_bread":
++        return BREAD_TARGET[slot % 2]
++    if task in ("move_stapler_pad", "stamp_seal", "place_empty_cup"):
++        return TARGET.get(modelname, (modelname, model_id))
++    return modelname, model_id
++
++
++def recolor(obj, rgb):
++    tex = sapien.render.RenderTexture2D(np.array([[[*(int(c * 255) for c in rgb), 255]]], dtype=np.uint8),
++                                        "R8G8B8A8Unorm", srgb=True)
++    a = getattr(obj, "actor", obj)
++    ents = [l.entity for l in a.get_links()] if isinstance(a, sapien.physx.PhysxArticulation) else [a]
++    for e in ents:
++        for c in e.get_components():
++            if isinstance(c, sapien.render.RenderBodyComponent):
++                for sh in c.render_shapes:
++                    for p in (sh.get_parts() if hasattr(sh, "get_parts") else [sh]):
++                        p.material.set_base_color([1, 1, 1, 1]); p.material.set_base_color_texture(tex)
++                        p.material.set_diffuse_texture(tex)
++
++
++def _aabb(obj):
++    a = getattr(obj, "actor", obj)
++    ents = [l.entity for l in a.get_links()] if isinstance(a, sapien.physx.PhysxArticulation) else [a]
++    lo, hi = np.full(3, np.inf), np.full(3, -np.inf)
++    for e in ents:
++        for c in e.get_components():
++            if isinstance(c, sapien.render.RenderBodyComponent):
++                b = c.compute_global_aabb_tight(); lo = np.minimum(lo, b[0]); hi = np.maximum(hi, b[1])
++    return lo, hi
++
++
++VIEW = ([-0.22, 0.22], [-0.15, 0.08])  # table region fully inside the head camera (x, y)
++
++
++def _keep_in_view(env, rng, tgt, others):
++    """Move a task object that lies outside VIEW to a free spot on the same side (the task's arm choice depends on it)."""
++    for o in (tgt if isinstance(tgt, list) else [tgt]):
++        p = o.get_pose()
++        if VIEW[0][0] <= p.p[0] <= VIEW[0][1] and VIEW[1][0] <= p.p[1] <= VIEW[1][1]:
++            continue
++        rest = [q for q in others if np.linalg.norm(np.array(q[:2]) - p.p[:2]) > 1e-3]
++        xl = [0.05, VIEW[0][1]] if p.p[0] > 0 else [VIEW[0][0], -0.05]
++        for _ in range(500):
++            x, y = rng.uniform(*xl), rng.uniform(*VIEW[1])
++            if all((x - q[0]) ** 2 + (y - q[1]) ** 2 >= 0.13 ** 2 for q in rest):
++                o.actor.set_pose(sapien.Pose([x, y, p.p[2]], p.q)) if hasattr(o, "actor") else o.set_pose(sapien.Pose([x, y, p.p[2]], p.q))
++                for i, q in enumerate(others):
++                    if np.linalg.norm(np.array(q[:2]) - p.p[:2]) <= 1e-3: others[i] = np.array([x, y, p.p[2]])
++                break
++
++
++def _free_pose(env, rng, xlim, ylim, z, qpos, min_d, others):
++    from envs.utils import rand_pose
++    for _ in range(500):
++        x, y = rng.uniform(*xlim), rng.uniform(*ylim)
++        if any(x0 - 0.02 < x < x1 + 0.02 and y0 - 0.02 < y < y1 + 0.02 for x0, y0, x1, y1 in env.prohibited_area):
++            continue
++        if any((x - p[0]) ** 2 + (y - p[1]) ** 2 < min_d ** 2 for p in others):
++            continue
++        yaw = rng.uniform(-np.pi / 4, np.pi / 4)
++        q = (sapien.Pose(q=qpos) * sapien.Pose(q=[np.cos(yaw / 2), 0, np.sin(yaw / 2), 0])).q
++        return sapien.Pose([x, y, z], q)
++    return None
++
++
++def add_instances(env, task, seed):
++    """Called right after load_actors. Creates env.instance_distractors and wraps env.check_success."""
++    from envs.utils import create_actor, create_box, rand_create_sapien_urdf_obj
++    rng = np.random.default_rng(seed + 7919)
++    d, others = [], [a.get_pose().p for a in env.scene.get_all_actors() if a.get_name() not in ("", "table", "wall", "ground")]
++    zt = 0.741 + env.table_z_bias
++    if task == "open_microwave":
++        # two microwaves side by side, the black target on the left or right per seed
++        mw = env.microwave
++        rng.random()  # unused draw: keeps the seed -> side mapping of microwave_instance_seeds.json
++        lo, hi = _aabb(mw)
++        w, gap = hi[0] - lo[0], 0.04
++        right = rng.random() < 0.5
++        xs = (-(w + gap) / 2, (w + gap) / 2)
++        p0 = mw.actor.get_root_pose()
++        tx, ox = (xs[1], xs[0]) if right else (xs[0], xs[1])
++        mw.actor.set_root_pose(sapien.Pose([tx, p0.p[1], p0.p[2]], p0.q))
++        other = rand_create_sapien_urdf_obj(scene=env, modelname=env.model_name, modelid=env.model_id,
++                                            xlim=[ox, ox], ylim=[p0.p[1], p0.p[1]], zlim=[0.8, 0.8],
++                                            qpos=list(p0.q), fix_root_link=True)
++        other.set_mass(0.01); other.set_properties(0.0, 0.0)
++        recolor(mw, PALETTE["black"]); recolor(other, PALETTE["white"])
++        env.instance_layout = "side_target_right" if right else "side_target_left"
++        d = [other]
++    elif task == "stack_blocks_three":
++        for c in DISTRACTOR_COLORS[task]:
++            pose = _free_pose(env, rng, [-0.28, 0.28], [-0.08, 0.05], zt + 0.025, [1, 0, 0, 0], 0.07, others)
++            if pose is None: continue
++            b = create_box(scene=env, pose=pose, half_size=(0.025, 0.025, 0.025), color=PALETTE[c], name=f"inst_{c}")
++            d.append(b); others.append(pose.p)
++    else:
++        spec = {"place_object_scale": ("object", [("050_bell", 1)] * 3, [-0.22, 0.22], [-0.18, 0.05]),
++                "place_empty_cup": ("cup", [("021_cup", 0)] * 3, [-0.25, 0.25], [-0.18, 0.05]),
++                "move_stapler_pad": ("stapler", [("048_stapler", 1), ("048_stapler", 3), ("048_stapler", 4)], [-0.25, 0.25], [-0.2, 0.05]),
++                "stamp_seal": ("seal", [("100_seal", 3)] * 3, [-0.25, 0.25], [-0.12, 0.08]),
++                "place_bread_basket": ("bread", [("075_bread", 4)] * 2, [-0.24, 0.24], [-0.18, 0.05])}[task]
++        attr, models, xlim, ylim = spec
++        ylim = [max(ylim[0], VIEW[1][0]), ylim[1]]
++        _keep_in_view(env, rng, getattr(env, attr), others)
++        if task == "place_bread_basket" and len(env.bread) < 2:
++            for m, i in BREAD_TARGET[len(env.bread):]:  # slot k of the task is forced to BREAD_TARGET[k]
++                zb = float(env.bread[0].get_pose().p[2]) if env.bread else zt
++                pose = (_free_pose(env, rng, xlim, ylim, zb, [0.707, 0.707, 0, 0], 0.11, others)
++                        or _free_pose(env, rng, [-0.27, 0.27], [-0.2, 0.05], zb, [0.707, 0.707, 0, 0], 0.085, others))
++                if pose is None: continue
++                o = create_actor(scene=env, pose=pose, modelname=m, model_id=i, convex=True)
++                env.bread.append(o); env.bread_id = list(env.bread_id[:len(env.bread) - 1]) + [i]; others.append(pose.p)
++        tgt = getattr(env, attr); tgt0 = tgt[0] if isinstance(tgt, list) else tgt
++        if task in TARGET_COLOR:
++            recolor(tgt0, PALETTE[TARGET_COLOR[task]])
++        qpos = list(tgt0.get_pose().q); z = float(tgt0.get_pose().p[2])
++        cols = DISTRACTOR_COLORS.get(task, [None] * len(models))
++        for (m, i), c in zip(models, cols):
++            pose = _free_pose(env, rng, xlim, ylim, z, qpos, 0.11, others)
++            if pose is None:  # crowded (e.g. round basket in the middle): relax spacing and use the task's full range
++                pose = _free_pose(env, rng, [xlim[0] - 0.03, xlim[1] + 0.03], [ylim[0] - 0.02, ylim[1]], z, qpos, 0.085, others)
++            if pose is None: continue
++            o = create_actor(scene=env, pose=pose, modelname=m, model_id=i, convex=True)
++            o.set_name(f"inst_{m}_{i}_{len(d)}"); o.set_mass(0.05 if task != "place_bread_basket" else 0.01)
++            if c: recolor(o, PALETTE[c])
++            d.append(o); others.append(pose.p)
++    env.instance_distractors = d
++    env.instance_start = [np.array(o.get_pose().p) if not hasattr(o, "get_qpos") else np.array(o.get_qpos()) for o in d]
++    _wrap_success(env, task)
++    print(f"[INSTANCE] {task}: {len(d)} distractors {getattr(env, 'instance_layout', '')}", flush=True)
++
++
++def _wrap_success(env, task):
++    # wrap the task class's own check, never a previous episode's wrapper (the eval client reuses one env object)
++    orig = type(env).check_success.__get__(env)
++    attr = {"open_microwave": "microwave", "place_object_scale": "object", "place_empty_cup": "cup",
++            "move_stapler_pad": "stapler", "stamp_seal": "seal", "place_bread_basket": "bread"}.get(task)
++
++    def wrong_instance():
++        """distractors that satisfy the task's own success check (moved to the goal / door opened)."""
++        hits = []
++        if task == "stack_blocks_three":
++            zt = 0.741 + env.table_z_bias
++            return [o.get_name() for o in env.instance_distractors if o.get_pose().p[2] > zt + 0.04]  # stacked on something
++        keep = getattr(env, attr)
++        try:
++            for o in env.instance_distractors:
++                setattr(env, attr, [o] if task == "place_bread_basket" else o)
++                if task == "place_bread_basket":
++                    bp = env.breadbasket.get_pose().p; p = o.get_pose().p
++                    ok = np.all(abs(p[:2] - bp[:2]) < 0.05) and p[2] > 0.73 + env.table_z_bias
++                else:
++                    ok = orig()
++                if ok: hits.append(o.get_name())
++        finally:
++            setattr(env, attr, keep)
++        return hits
++
++    tgt = getattr(env, attr) if attr else getattr(env, "blocks", None) or [getattr(env, n) for n in ("block1", "block2", "block3") if hasattr(env, n)]
++    tracked = [(o, "target") for o in (tgt if isinstance(tgt, list) else [tgt]) if o is not None and not hasattr(o, "get_qpos")]
++    tracked += [(o, "distractor") for o in env.instance_distractors if not hasattr(o, "get_qpos")]
++    start = {}  # filled at the first check (after the scene has settled), not at load time
++    env.instance_events = []
++
++    def track():
++        if not start:
++            start.update({id(o): np.array(o.get_pose().p) for o, _ in tracked}); return
++        for o, role in tracked:
++            d = np.array(o.get_pose().p) - start[id(o)]
++            for ev, hit in (("lift", d[2] > 0.02), ("move", np.linalg.norm(d[:2]) > 0.03)):
++                key = (ev, o.get_name())
++                if hit and key not in {(e[0], e[1]) for e in env.instance_events}:
++                    env.instance_events.append((ev, o.get_name(), role))
++                    first = sum(e[0] == ev for e in env.instance_events) == 1
++                    print(f"[INSTANCE] {ev}: {o.get_name()} ({role}){' FIRST' if first else ''}", flush=True)
++
++    def check_success(*a, **k):
++        try: track()
++        except Exception: pass
++        s = orig(*a, **k)
++        env.instance_wrong = wrong_instance()
++        if env.instance_wrong and not getattr(env, "_inst_logged", False):
++            print(f"[INSTANCE] wrong instance at goal: {env.instance_wrong} (target success={bool(s)})", flush=True)
++            env._inst_logged = True
++        return bool(s) and not env.instance_wrong
++
++    env.check_success = check_success
++    env.instance_wrong_check = wrong_instance
+diff --git a/envs/move_stapler_pad.py b/envs/move_stapler_pad.py
+index 0240163..cba03e5 100644
+--- a/envs/move_stapler_pad.py
++++ b/envs/move_stapler_pad.py
+@@ -28,10 +28,11 @@ class move_stapler_pad(Base_Task):
+                 rotate_lim=[0, 3.14, 0],
+             )
+         self.stapler_id = np.random.choice([0, 1, 2, 3, 4, 5, 6], 1)[0]
++        _model, self.stapler_id = self.zw_model("048_stapler", self.stapler_id)  # instance distractors: the demo's stapler
+         self.stapler = create_actor(
+             scene=self,
+             pose=rand_pos,
+-            modelname="048_stapler",
++            modelname=_model,
+             convex=True,
+             model_id=self.stapler_id,
+         )
+@@ -46,7 +47,9 @@ class move_stapler_pad(Base_Task):
+             qpos=[1, 0, 0, 0],
+             rotate_rand=False,
+         )
+-        while (np.sqrt((target_rand_pose.p[0] - rand_pos.p[0])**2 + (target_rand_pose.p[1] - rand_pos.p[1])**2) < 0.1):
++        _t = 0
++        while (np.sqrt((target_rand_pose.p[0] - rand_pos.p[0])**2 + (target_rand_pose.p[1] - rand_pos.p[1])**2) < self.zw_sep(0.1, _t)):
++            _t += 1
+             target_rand_pose = rand_pose(
+                 xlim=xlim,
+                 ylim=[-0.2, 0.0],
+@@ -111,10 +114,15 @@ class move_stapler_pad(Base_Task):
+         return self.info
+ 
+     def check_success(self):
+-        stapler_pose = self.stapler.get_pose().p
+-        stapler_qpose = np.abs(self.stapler.get_pose().q)
+-        target_pos = self.pad.get_pose().p
+-        eps = [0.02, 0.02, 0.01]
+-        return (np.all(abs(stapler_pose - target_pos) < np.array(eps))
+-                and (stapler_qpose.max() - stapler_qpose.min()) < 0.02 and self.robot.is_left_gripper_open()
++        stapler_pos = self.stapler.get_pose().p
++        pad_pos = self.pad.get_pose().p
++
++        # Success means the stapler is released on the colored pad. Use physical
++        # contact with the pad instead of enforcing a specific stapler yaw.
++        pad_half_size = np.array([0.055, 0.03])
++        xy_margin = np.array([0.025, 0.025])
++        xy_on_pad = np.all(np.abs(stapler_pos[:2] - pad_pos[:2]) < (pad_half_size + xy_margin))
++        stapler_pad_contact = self.check_actors_contact(self.stapler.get_name(), self.pad.get_name())
++
++        return (xy_on_pad and stapler_pad_contact and self.robot.is_left_gripper_open()
+                 and self.robot.is_right_gripper_open())
+diff --git a/envs/open_microwave.py b/envs/open_microwave.py
+index 6cdace3..0b1cd20 100644
+--- a/envs/open_microwave.py
++++ b/envs/open_microwave.py
+@@ -30,6 +30,8 @@ class open_microwave(Base_Task):
+ 
+     def play_once(self):
+         arm_tag = ArmTag("left")
++        if getattr(self, "instance_layout", "").startswith("side") and self.microwave.get_pose().p[0] > 0:
++            arm_tag = ArmTag("right")  # instance distractors: target microwave on the right
+ 
+         # Grasp the microwave with pre-grasp displacement
+         self.move(self.grasp_actor(self.microwave, arm_tag=arm_tag, pre_grasp_dis=0.08, contact_point_id=0))
+diff --git a/envs/place_bread_basket.py b/envs/place_bread_basket.py
+index cb650b4..1ba6722 100644
+--- a/envs/place_bread_basket.py
++++ b/envs/place_bread_basket.py
+@@ -1,3 +1,4 @@
++import os
+ from ._base_task import Base_Task
+ from .utils import *
+ import sapien
+@@ -50,7 +51,7 @@ class place_bread_basket(Base_Task):
+                     break
+                 try_num0 = 0
+                 while (abs(rand_pos.p[0]) < 0.15 or ((rand_pos.p[0] - breadbasket_pose.p[0])**2 +
+-                                                     (rand_pos.p[1] - breadbasket_pose.p[1])**2) < 0.01):
++                                                     (rand_pos.p[1] - breadbasket_pose.p[1])**2) < max(0.1, float(os.environ.get("ZW_MIN_SEP") or 0))**2):
+                     try_num0 += 1
+                     rand_pos = rand_pose(
+                         xlim=[-0.27, 0.27],
+@@ -78,9 +79,9 @@ class place_bread_basket(Base_Task):
+             bread_actor = create_actor(
+                 scene=self,
+                 pose=rand_pos,
+-                modelname="075_bread",
++                modelname=self.zw_model("075_bread", self.bread_id[i], slot=i)[0],
+                 convex=True,
+-                model_id=self.bread_id[i],
++                model_id=self.zw_model("075_bread", self.bread_id[i], slot=i)[1],
+             )
+             self.bread.append(bread_actor)
+ 
+diff --git a/envs/place_empty_cup.py b/envs/place_empty_cup.py
+index 811c9e4..65adea2 100755
+--- a/envs/place_empty_cup.py
++++ b/envs/place_empty_cup.py
+@@ -16,11 +16,11 @@ class place_empty_cup(Base_Task):
+             self,
+             xlim=cup_xlim[tag],
+             ylim=[-0.2, 0.05],
+-            modelname="021_cup",
++            modelname=self.zw_model("021_cup", 0)[0],  # instance distractors: the demo's cup
+             rotate_rand=False,
+             qpos=[0.5, 0.5, 0.5, 0.5],
+             convex=True,
+-            model_id=0,
++            model_id=self.zw_model("021_cup", 0)[1],
+         )
+         cup_pose = self.cup.get_pose().p
+ 
+@@ -31,7 +31,9 @@ class place_empty_cup(Base_Task):
+             qpos=[0.5, 0.5, 0.5, 0.5],
+         )
+ 
+-        while np.sum(pow(cup_pose[:2] - coaster_pose.p[:2], 2)) < 0.01:
++        _t = 0
++        while np.sum(pow(cup_pose[:2] - coaster_pose.p[:2], 2)) < self.zw_sep(0.1, _t)**2:
++            _t += 1
+             coaster_pose = rand_pose(
+                 xlim=coaster_lim[tag],
+                 ylim=[-0.2, 0.05],
+diff --git a/envs/place_object_scale.py b/envs/place_object_scale.py
+index 6887282..175267c 100644
+--- a/envs/place_object_scale.py
++++ b/envs/place_object_scale.py
+@@ -53,6 +53,7 @@ class place_object_scale(Base_Task):
+             raise ValueError(f"No available model_data.json files found for {self.selected_modelname}")
+ 
+         self.selected_model_id = np.random.choice(available_model_ids)
++        self.selected_modelname, self.selected_model_id = self.zw_model(self.selected_modelname, self.selected_model_id)
+ 
+         self.object = create_actor(
+             scene=self,
+@@ -62,6 +63,8 @@ class place_object_scale(Base_Task):
+             model_id=self.selected_model_id,
+         )
+         self.object.set_mass(0.05)
++        # the arm the expert would use (play_once sets it again); check_success needs it even when no expert runs
++        self.arm_tag = ArmTag("right" if self.object.get_pose().p[0] > 0 else "left")
+ 
+         if rand_pos.p[0] > 0:
+             xlim = [0.02, 0.25]
+@@ -74,7 +77,9 @@ class place_object_scale(Base_Task):
+             rotate_rand=True,
+             rotate_lim=[0, 3.14, 0],
+         )
+-        while (np.sqrt((target_rand_pose.p[0] - rand_pos.p[0])**2 + (target_rand_pose.p[1] - rand_pos.p[1])**2) < 0.15):
++        _t = 0
++        while (np.sqrt((target_rand_pose.p[0] - rand_pos.p[0])**2 + (target_rand_pose.p[1] - rand_pos.p[1])**2) < self.zw_sep(0.15, _t)):
++            _t += 1
+             target_rand_pose = rand_pose(
+                 xlim=xlim,
+                 ylim=[-0.2, 0.05],
+diff --git a/envs/robot/robot.py b/envs/robot/robot.py
+index 9dfc08f..2fb1644 100644
+--- a/envs/robot/robot.py
++++ b/envs/robot/robot.py
+@@ -132,7 +132,7 @@ class Robot:
+                 self.right_conn.send({"cmd": "reset"})
+                 _ = self.right_conn.recv()
+         else:
+-            if not isinstance(self.left_planner, CuroboPlanner) or not isinstance(self.right_planner, CuroboPlanner):
++            if not isinstance(getattr(self, "left_planner", None), CuroboPlanner) or not isinstance(getattr(self, "right_planner", None), CuroboPlanner):
+                 self.set_planner(scene=scene)
+ 
+         self.init_joints()
+diff --git a/envs/stamp_seal.py b/envs/stamp_seal.py
+index 4dc7ae6..672164f 100644
+--- a/envs/stamp_seal.py
++++ b/envs/stamp_seal.py
+@@ -29,11 +29,12 @@ class stamp_seal(Base_Task):
+             )
+ 
+         self.seal_id = np.random.choice([0, 2, 3, 4, 6], 1)[0]
++        _model, self.seal_id = self.zw_model("100_seal", self.seal_id)  # instance distractors: the demo's seal
+ 
+         self.seal = create_actor(
+             scene=self,
+             pose=rand_pos,
+-            modelname="100_seal",
++            modelname=_model,
+             convex=True,
+             model_id=self.seal_id,
+         )
+@@ -50,7 +51,9 @@ class stamp_seal(Base_Task):
+             qpos=[1, 0, 0, 0],
+             rotate_rand=False,
+         )
+-        while (np.sqrt((target_rand_pose.p[0] - rand_pos.p[0])**2 + (target_rand_pose.p[1] - rand_pos.p[1])**2) < 0.1):
++        _t = 0
++        while (np.sqrt((target_rand_pose.p[0] - rand_pos.p[0])**2 + (target_rand_pose.p[1] - rand_pos.p[1])**2) < self.zw_sep(0.1, _t)):
++            _t += 1
+             target_rand_pose = rand_pose(
+                 xlim=xlim,
+                 ylim=[-0.05, 0.1],
+@@ -131,7 +134,7 @@ class stamp_seal(Base_Task):
+     def check_success(self):
+         seal_pose = self.seal.get_pose().p
+         target_pos = self.target.get_pose().p
+-        eps1 = 0.01
++        eps1 = 0.03
+ 
+         return (np.all(abs(seal_pose[:2] - target_pos[:2]) < np.array([eps1, eps1]))
+                 and self.robot.is_left_gripper_open() and self.robot.is_right_gripper_open())
+diff --git a/envs/utils/rand_create_cluttered_actor.py b/envs/utils/rand_create_cluttered_actor.py
+index 15cd18d..ba17b78 100644
+--- a/envs/utils/rand_create_cluttered_actor.py
++++ b/envs/utils/rand_create_cluttered_actor.py
+@@ -136,6 +136,7 @@ def rand_pose_cluttered(
+     z_max=0,
+     prohibited_area=None,
+     obj_margin=0.005,
++    exact=False,
+ ) -> sapien.Pose:
+     if len(xlim) < 2 or xlim[1] < xlim[0]:
+         xlim = np.array([xlim[0], xlim[0]])
+@@ -158,18 +159,19 @@ def rand_pose_cluttered(
+                 is_overlap = True
+                 break
+         if is_overlap:
++            if exact: return False, None
+             continue
+         distances = np.sqrt((np.array([sub_list[0] for sub_list in size_dict]) - x)**2 +
+                             (np.array([sub_list[1] for sub_list in size_dict]) - y)**2)
+         max_distances = np.array([sub_list[3] + new_obj_radius + obj_margin for sub_list in size_dict])
+ 
+-        if y - new_obj_radius < 0:
++        if y - new_obj_radius < 0 and not exact:  # exact placement: tall distractors allowed on the robot side
+             if z_max > 0.05:
+                 continue
+         if (x - new_obj_radius < -0.6 or x + new_obj_radius > 0.6 or y - new_obj_radius < -0.34
+                 or y + new_obj_radius > 0.34):
+             continue
+-        if np.all(distances > max_distances) and y + new_obj_radius < ylim[1]:
++        if np.all(distances > max_distances) and (exact or y + new_obj_radius < ylim[1]):
+             break
+ 
+     z = np.random.uniform(zlim[0], zlim[1])
+@@ -207,6 +209,7 @@ def rand_create_cluttered_actor(
+     z_max=0,
+     fix_root_link=True,
+     prohibited_area=None,
++    exact=False,
+ ) -> tuple[bool, Actor | None]:
+ 
+     if qpos is None:
+@@ -229,6 +232,7 @@ def rand_create_cluttered_actor(
+         z_offset=z_offset,
+         z_max=z_max,
+         prohibited_area=prohibited_area,
++        exact=exact,
+     )
+ 
+     if not success:

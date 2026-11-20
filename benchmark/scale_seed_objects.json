@@ -1,0 +1,313 @@
+{
+ "_doc": "place_object_scale draws one of three objects per seed. by_object lists the evaluation seeds of each object, seeds gives the object, its model id and the scripted expert's arm.",
+ "by_object": {
+  "bell": [
+   100000,
+   100003,
+   100007,
+   100010,
+   100012,
+   100021,
+   100023,
+   100024,
+   100027,
+   100034,
+   100060,
+   100063
+  ],
+  "mouse": [
+   100002,
+   100004,
+   100009,
+   100016,
+   100025,
+   100029,
+   100031,
+   100036,
+   100038,
+   100048,
+   100051,
+   100066,
+   100067
+  ],
+  "stapler": [
+   100006,
+   100011,
+   100019,
+   100020,
+   100026,
+   100028,
+   100030,
+   100035,
+   100037,
+   100042,
+   100043,
+   100044,
+   100045,
+   100046,
+   100052,
+   100053,
+   100054,
+   100055,
+   100056,
+   100057,
+   100059,
+   100061,
+   100062,
+   100064,
+   100065
+  ]
+ },
+ "seeds": {
+  "100000": {
+   "object": "050_bell",
+   "model_id": "1",
+   "arm": "left"
+  },
+  "100002": {
+   "object": "047_mouse",
+   "model_id": "0",
+   "arm": "left"
+  },
+  "100003": {
+   "object": "050_bell",
+   "model_id": "0",
+   "arm": "right"
+  },
+  "100004": {
+   "object": "047_mouse",
+   "model_id": "1",
+   "arm": "left"
+  },
+  "100006": {
+   "object": "048_stapler",
+   "model_id": "3",
+   "arm": "right"
+  },
+  "100007": {
+   "object": "050_bell",
+   "model_id": "0",
+   "arm": "left"
+  },
+  "100009": {
+   "object": "047_mouse",
+   "model_id": "0",
+   "arm": "right"
+  },
+  "100010": {
+   "object": "050_bell",
+   "model_id": "1",
+   "arm": "right"
+  },
+  "100011": {
+   "object": "048_stapler",
+   "model_id": "4",
+   "arm": "right"
+  },
+  "100012": {
+   "object": "050_bell",
+   "model_id": "1",
+   "arm": "right"
+  },
+  "100016": {
+   "object": "047_mouse",
+   "model_id": "1",
+   "arm": "left"
+  },
+  "100019": {
+   "object": "048_stapler",
+   "model_id": "0",
+   "arm": "left"
+  },
+  "100020": {
+   "object": "048_stapler",
+   "model_id": "6",
+   "arm": "left"
+  },
+  "100021": {
+   "object": "050_bell",
+   "model_id": "0",
+   "arm": "left"
+  },
+  "100023": {
+   "object": "050_bell",
+   "model_id": "0",
+   "arm": "right"
+  },
+  "100024": {
+   "object": "050_bell",
+   "model_id": "1",
+   "arm": "left"
+  },
+  "100025": {
+   "object": "047_mouse",
+   "model_id": "1",
+   "arm": "left"
+  },
+  "100026": {
+   "object": "048_stapler",
+   "model_id": "0",
+   "arm": "left"
+  },
+  "100027": {
+   "object": "050_bell",
+   "model_id": "1",
+   "arm": "left"
+  },
+  "100028": {
+   "object": "048_stapler",
+   "model_id": "4",
+   "arm": "left"
+  },
+  "100029": {
+   "object": "047_mouse",
+   "model_id": "1",
+   "arm": "left"
+  },
+  "100030": {
+   "object": "048_stapler",
+   "model_id": "3",
+   "arm": "right"
+  },
+  "100031": {
+   "object": "047_mouse",
+   "model_id": "1",
+   "arm": "left"
+  },
+  "100034": {
+   "object": "050_bell",
+   "model_id": "0",
+   "arm": "left"
+  },
+  "100035": {
+   "object": "048_stapler",
+   "model_id": "2",
+   "arm": "right"
+  },
+  "100036": {
+   "object": "047_mouse",
+   "model_id": "1",
+   "arm": "right"
+  },
+  "100037": {
+   "object": "048_stapler",
+   "model_id": "0",
+   "arm": "right"
+  },
+  "100038": {
+   "object": "047_mouse",
+   "model_id": "2",
+   "arm": "left"
+  },
+  "100042": {
+   "object": "048_stapler",
+   "model_id": "1",
+   "arm": "left"
+  },
+  "100043": {
+   "object": "048_stapler",
+   "model_id": "2",
+   "arm": "left"
+  },
+  "100044": {
+   "object": "048_stapler",
+   "model_id": "3",
+   "arm": "right"
+  },
+  "100045": {
+   "object": "048_stapler",
+   "model_id": "4",
+   "arm": "left"
+  },
+  "100046": {
+   "object": "048_stapler",
+   "model_id": "3",
+   "arm": "left"
+  },
+  "100048": {
+   "object": "047_mouse",
+   "model_id": "0",
+   "arm": "right"
+  },
+  "100051": {
+   "object": "047_mouse",
+   "model_id": "0",
+   "arm": "left"
+  },
+  "100052": {
+   "object": "048_stapler",
+   "model_id": "3",
+   "arm": "right"
+  },
+  "100053": {
+   "object": "048_stapler",
+   "model_id": "2",
+   "arm": "right"
+  },
+  "100054": {
+   "object": "048_stapler",
+   "model_id": "6",
+   "arm": "right"
+  },
+  "100055": {
+   "object": "048_stapler",
+   "model_id": "0",
+   "arm": "left"
+  },
+  "100056": {
+   "object": "048_stapler",
+   "model_id": "1",
+   "arm": "left"
+  },
+  "100057": {
+   "object": "048_stapler",
+   "model_id": "0",
+   "arm": "left"
+  },
+  "100059": {
+   "object": "048_stapler",
+   "model_id": "1",
+   "arm": "right"
+  },
+  "100060": {
+   "object": "050_bell",
+   "model_id": "0",
+   "arm": "right"
+  },
+  "100061": {
+   "object": "048_stapler",
+   "model_id": "2",
+   "arm": "left"
+  },
+  "100062": {
+   "object": "048_stapler",
+   "model_id": "1",
+   "arm": "right"
+  },
+  "100063": {
+   "object": "050_bell",
+   "model_id": "1",
+   "arm": "left"
+  },
+  "100064": {
+   "object": "048_stapler",
+   "model_id": "3",
+   "arm": "right"
+  },
+  "100065": {
+   "object": "048_stapler",
+   "model_id": "6",
+   "arm": "right"
+  },
+  "100066": {
+   "object": "047_mouse",
+   "model_id": "1",
+   "arm": "right"
+  },
+  "100067": {
+   "object": "047_mouse",
+   "model_id": "1",
+   "arm": "right"
+  }
+ }
+}
