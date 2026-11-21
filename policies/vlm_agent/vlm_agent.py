@@ -1,6 +1,6 @@
 """A vision-language model as a direct end-effector policy on RoboTwin.
 
-The model is queried through its command-line client (Codex CLI or Claude Code CLI) once per step. Each query holds
+The model is queried once per step through query_model(), which you connect to your vision-language model. Each query holds
   * frames of the demonstration video (2 fps) and its caption,
   * the current head-camera image and both wrist-camera images (RGB only: no depth, object poses or scene metadata),
   * the measured state of both arms, the camera calibration, the table height and the reach of the arms,
@@ -16,7 +16,7 @@ Run through policies/vlm_agent/run.sh, which sets the scene variables of the uni
 
 Each episode writes <out>/seed<seed>/episode.json, rollout_<ok|fail>.mp4 and the images of every query.
 """
-import argparse, base64, json, os, re, subprocess, sys, tempfile, time, traceback
+import argparse, json, os, re, sys, time, traceback
 RT = os.environ.get("ROBOTWIN_ROOT")
 assert RT and os.path.isdir(os.path.join(RT, "envs")), "set ROBOTWIN_ROOT to the patched RoboTwin checkout"
 sys.path.insert(0, RT); os.chdir(RT)
@@ -31,20 +31,11 @@ ap.add_argument("--instruction", default="Do the task shown in the demonstration
 ap.add_argument("--seeds", default=os.environ.get("ZW_SEED_LIST", ""), help="comma-separated seeds (default: the unit's seeds)")
 ap.add_argument("--max_calls", type=int, default=15)
 ap.add_argument("--mem", type=int, default=2, help="previous calls kept with image + full answer")
-ap.add_argument("--backend", default="codex", choices=["codex", "claude"])
-ap.add_argument("--model", default="gpt-6-astra"); ap.add_argument("--effort", default="high")
 ap.add_argument("--ignore_done", action="store_true", help="a done answer does not end the episode; only task success or the call budget do")
 ap.add_argument("--no_early_stop", action="store_true", help="repeat instruction: run to the call budget and count completions")
 a = ap.parse_args()
 a.out = os.path.abspath(a.out); os.makedirs(a.out, exist_ok=True)
-TMP = tempfile.gettempdir()  # the clients run outside any project directory
-CODEX, CLAUDE = os.environ.get("CODEX_BIN", "codex"), os.environ.get("CLAUDE_BIN", "claude")
-INST = f"{a.out}/system_prompt.txt"
-open(INST, "w").write("You are a robot control policy. Look at the images and answer with only the requested JSON object.\n")
-# Codex: no tools, no web search, read-only sandbox
-_feat = subprocess.run([CODEX, "features", "list"], capture_output=True, text=True).stdout.splitlines() if a.backend == "codex" else []
-LEAN = ["-c", f"model_instructions_file={INST}", "-c", "web_search=disabled"] + \
-       sum([["--disable", l.split()[0]] for l in _feat if l.split() and l.split()[-1] == "true"], [])
+SYSTEM_PROMPT = "You are a robot control policy. Look at the images and answer with only the requested JSON object."
 
 BIAS = 0.12        # planner (end-effector) frame sits 0.12 m behind the grasp point along its x axis
 TABLE_Z = 0.741
@@ -136,67 +127,26 @@ Each command is one move_eef: absolute world-frame grasp-point targets. Dimensio
 To grasp an object on the table, name its own position: no tool offset is yours to add. Scale every motion to how close it is to touching something: full-size moves in free space, a few millimetres per command once within about a centimetre of an object or the table, re-checking the cameras between calls. Large rotations are more reliable in two or three steps; travel first, then turn. Give 1 to 3 commands, executed in order. Set "done": true with no commands when the task is complete."""
 
 
-def ask_claude(prompt, images, log_dir, call_id):
-    """Claude Code CLI: one user message (the images inline as base64 PNG, then the prompt), the same system prompt,
-    all tools / MCP / settings / session files off."""
-    blocks = []
-    for j, im in enumerate(images):
-        p = f"{log_dir}/call{call_id:02d}_img{j}.png"; imageio.imwrite(p, im)
-        blocks.append({"type": "image", "source": {"type": "base64", "media_type": "image/png", "data": base64.b64encode(open(p, "rb").read()).decode()}})
-    blocks.append({"type": "text", "text": prompt})
-    msg = json.dumps({"type": "user", "message": {"role": "user", "content": blocks}}) + "\n"
-    cmd = [CLAUDE, "-p", "--input-format", "stream-json", "--output-format", "stream-json", "--verbose", "--model", a.model,
-           "--effort", a.effort, "--system-prompt", open(INST).read(), "--tools", "", "--strict-mcp-config", "--setting-sources", "",
-           "--no-session-persistence", "--max-turns", "1"]
-    t0 = time.time()
-    for attempt in range(40):  # usage-limit waits use attempts too
-        try: r = subprocess.run(cmd, input=msg, capture_output=True, text=True, timeout=600, cwd=TMP)
-        except subprocess.TimeoutExpired: r = subprocess.CompletedProcess(cmd, -1, "", "timeout")
-        text, usage = "", {}; rl_status, rl_reset = None, None
-        for line in r.stdout.splitlines():
-            try: ev = json.loads(line)
-            except Exception: continue
-            if ev.get("type") == "rate_limit_event":
-                rl = ev.get("rate_limit_info", {}); rl_status, rl_reset = rl.get("status"), rl.get("resetsAt")
-            if ev.get("type") == "result":
-                text = ev.get("result") or ""; usage = ev.get("usage", {}); usage["total_cost_usd"] = ev.get("total_cost_usd")
-                if ev.get("is_error"): text = ""
-        if text: break
-        if rl_status not in (None, "allowed", "allowed_warning") and rl_reset:   # usage limit: wait for the window, never score it
-            wait_s = max(60, int(rl_reset - time.time()) + 120)
-            print(f"[agent] claude usage limit ({rl_status}), sleeping {wait_s}s until reset", flush=True)
-            time.sleep(wait_s); rl_status = None; continue
-        wait = min(60 * 2 ** attempt, 1800)
-        print(f"[agent] no answer (claude rc={r.returncode}): {(r.stderr or r.stdout)[-300:]!r}; retry in {wait}s", flush=True)
-        time.sleep(wait)
-    return text, usage, time.time() - t0, r.returncode, r.stderr[-500:]
+def query_model(system_prompt, prompt, image_paths):
+    """Send one query to your vision-language model and return its text answer.
+
+    system_prompt: the fixed system message (SYSTEM_PROMPT).
+    prompt:        the step prompt built from PROMPT. It refers to the images as Image 1..N in the order of image_paths.
+    image_paths:   PNG files in this order: the demonstration frames, the head images of the last --mem steps, the
+                   current head image, and the two wrist images side by side.
+    Each query is independent, so keep no conversation state between calls. Return the raw text; parse() extracts the
+    JSON object from it.
+    """
+    raise NotImplementedError("connect query_model() in policies/vlm_agent/vlm_agent.py to your vision-language model")
 
 
 def ask(prompt, images, log_dir, call_id):
-    if a.backend == "claude": return ask_claude(prompt, images, log_dir, call_id)
     paths = []
     for j, im in enumerate(images):
         p = f"{log_dir}/call{call_id:02d}_img{j}.png"; imageio.imwrite(p, im); paths.append(p)
-    cmd = [CODEX, "exec", "--json", "--skip-git-repo-check", "-s", "read-only", "-m", a.model,
-           "-c", f"model_reasoning_effort={a.effort}"] + LEAN
-    for p in paths: cmd += ["-i", p]
-    cmd += ["-"]
     t0 = time.time()
-    for attempt in range(8):  # no answer (usage limit, network): back off and retry instead of scoring a failure
-        try: r = subprocess.run(cmd, input=prompt, capture_output=True, text=True, timeout=600, cwd=TMP)
-        except subprocess.TimeoutExpired: r = subprocess.CompletedProcess(cmd, -1, "", "timeout")
-        text, usage = "", {}
-        for line in r.stdout.splitlines():
-            try: ev = json.loads(line)
-            except Exception: continue
-            item = ev.get("item") or {}
-            if item.get("type") == "agent_message": text = item.get("text", text)
-            if ev.get("type") == "turn.completed": usage = ev.get("usage", {})
-        if text: break
-        wait = min(60 * 2 ** attempt, 1800)
-        print(f"[agent] no answer (rc={r.returncode}): {(r.stderr or r.stdout)[-300:]!r}; retry in {wait}s", flush=True)
-        time.sleep(wait)
-    return text, usage, time.time() - t0, r.returncode, r.stderr[-500:]
+    text = query_model(SYSTEM_PROMPT, prompt, paths)
+    return text, {}, time.time() - t0, 0, ""
 
 
 def parse(text):
@@ -355,7 +305,6 @@ for seed in seeds:
                "instruction": a.instruction, "caption": a.caption, "sim_steps": steps, "sim_s": round(steps / 250, 2)},
               open(f"{ep_dir}/episode.json", "w"), indent=1)
     results.append(ok)
-    tok = sum(x["usage"].get("input_tokens", 0) for x in calls)
-    print(f"[agent] {a.task} seed {seed}: success={ok} calls={len(calls)} secs={sum(x['secs'] for x in calls):.0f} in_tokens={tok}"
+    print(f"[agent] {a.task} seed {seed}: success={ok} calls={len(calls)} secs={sum(x['secs'] for x in calls):.0f}"
           + (f" completions={COUNTER.count}" if COUNTER else "") + f" {err}", flush=True)
 print(f"[agent] {a.task} demo={os.path.basename(a.demo)}: {sum(results)}/{len(results)}", flush=True)

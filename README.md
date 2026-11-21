@@ -167,7 +167,8 @@ The agent sees the demonstration, its caption, the instruction and the robot's c
 end-effector targets, and the robot executes them. One answer is one call. The budget is 15 calls (20 for
 `open_microwave` and `stack_blocks_three`), doubled for 0.5x speed.
 
-No server is needed. Log in to the agent's command-line tool (Codex CLI for Astra, Claude Code for Opus), then:
+No server is needed. Connect `query_model()` in `policies/vlm_agent/vlm_agent.py` to your model. It receives the
+system prompt, the step prompt and the images of one call, and returns the model's text answer. Then:
 
 ```bash
 AGENT=astra bash policies/vlm_agent/run.sh distractor_seen_3 place_empty_cup
