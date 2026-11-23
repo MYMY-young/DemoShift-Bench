@@ -1,32 +1,42 @@
 # DemoShift-Bench
 
-A benchmark for robot policies that learn a task from one human demonstration video, built on RoboTwin 2.0.
-
 > **Using a coding agent?** Point it to [AGENTS.md](AGENTS.md). It holds the technical details: the condition table,
 > unit names, scene files, scoring rules, output formats and the repository layout.
 
 ## 1. Install
 
-You need Linux, an NVIDIA GPU (about 45 GB of memory for Zero-WAM) and conda.
 
-1. **RoboTwin 2.0**: clone it, check out commit `2eeec32`, and install it with its assets in a conda environment
-   named `robotwin`.
-2. **Zero-WAM**: clone it, check out commit `08e2c4a`, install it in a conda environment named `zerowam`, and
-   download the RoboTwin post-trained checkpoint. It is needed for every policy, because the benchmark client lives
-   in it.
-3. **Apply the patches**:
+```bash
+# RoboTwin 2.0 (environment: robotwin)
+git clone https://github.com/RoboTwin-Platform/RoboTwin.git
+cd RoboTwin && git checkout 2eeec32
+conda create -n robotwin python=3.10 -y && conda activate robotwin
+bash script/_install.sh
+bash script/_download_assets.sh
+cd ..
 
-   ```bash
-   bash setup/apply_patches.sh <RoboTwin dir> <Zero-WAM dir>
-   export ROBOTWIN_ROOT=<RoboTwin dir> ZERO_WAM_ROOT=<Zero-WAM dir>
-   ```
+# Zero-WAM (environment: zerowam). Needed for every policy: the benchmark client lives in it.
+git clone https://github.com/robbyant-research/Zero-WAM.git
+cd Zero-WAM && git checkout 08e2c4a
+conda create -n zerowam python=3.10 -y && conda activate zerowam
+pip install torch==2.9.0 torchvision==0.24.0 torchaudio==2.9.0 --index-url https://download.pytorch.org/whl/cu126
+pip install -r requirements.txt --no-build-isolation
+pip install "huggingface_hub[cli]"
+hf download robbyant-research/zero-wam-posttrain-robotwin --local-dir checkpoints/zero-wam-posttrain-robotwin
+cd ..
 
-4. **Check the installation** (in the `robotwin` environment):
+# Apply the benchmark patches (run from this repository)
+bash setup/apply_patches.sh <RoboTwin dir> <Zero-WAM dir>
+export ROBOTWIN_ROOT=<RoboTwin dir> ZERO_WAM_ROOT=<Zero-WAM dir>
 
-   ```bash
-   python benchmark/tools/scenes.py verify base place_empty_cup --expert
-   python benchmark/tools/scenes.py verify distractor_seen_3 stamp_seal
-   ```
+# Check the installation (in the robotwin environment)
+conda activate robotwin
+python benchmark/tools/scenes.py verify base place_empty_cup --expert
+python benchmark/tools/scenes.py verify distractor_seen_3 stamp_seal
+```
+
+If a step fails, see the [RoboTwin install guide](https://robotwin-platform.github.io/doc/usage/robotwin-install.html)
+(Vulkan and system packages) and Zero-WAM's `INSTALL.md`.
 
 ## 2. Run a policy
 
@@ -106,5 +116,8 @@ Success in %, mean over the seven tasks.
 
 ## License
 
-The human demonstrations were recorded by the authors for this benchmark. RoboTwin, Zero-WAM and WorldScape Policy keep
-their own licenses.
+This repository is released under [CC BY 4.0](LICENSE): the human demonstrations (recorded by the authors), seeds,
+scene files, captions and code.
+
+The patches in `setup/` modify RoboTwin 2.0 (MIT) and Zero-WAM (Apache-2.0). The upstream code they contain keeps
+those licenses. WorldScape Policy (Apache-2.0) is not redistributed here.
