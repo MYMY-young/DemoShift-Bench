@@ -13,6 +13,7 @@ RoboTwin 2.0 with the bimanual Aloha-AgileX robot.
 
 | Path | Contents |
 |---|---|
+| `INSTALL.md` | installation, pinned commits, patches |
 | `benchmark/seeds.json` | 50 evaluation seeds per task |
 | `benchmark/between_seeds.json` | seeds of the no-collision layouts |
 | `benchmark/scenes/` | distractor poses per condition, task and seed |
