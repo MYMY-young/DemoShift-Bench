@@ -23,12 +23,14 @@ RoboTwin 2.0 with the bimanual Aloha-AgileX robot.
 | `benchmark/tools/bench_env.py` | settings of a unit, list of all units |
 | `benchmark/tools/scenes.py` | check the scenes, or sample new distractor layouts |
 | `benchmark/tools/score.py` | scorer |
+| `benchmark/tools/speed_ref.py` | speed reference times of a new policy, from its `base` results |
 | `demos/human/` | human demonstrations |
 | `demos/captions_qwen.json` | Qwen3-VL-4B caption of every demonstration |
 | `captioner/caption_demos.py` | the captioner |
 | `policies/zero_wam/` | demonstration encoder, demonstration map, run script |
 | `policies/worldscape/` | policy server, run script |
 | `policies/vlm_agent/` | agent loop, run script |
+| `policies/my_policy/` | template server and run script for a new policy |
 | `setup/` | patches for RoboTwin and Zero-WAM, OIDN loader for SAPIEN |
 
 ## Tasks
@@ -107,9 +109,10 @@ that the scenes match their files. `--expert` also runs the scripted expert in e
 ## Patches
 
 `setup/apply_patches.sh <RoboTwin dir> <Zero-WAM dir>` applies both patches. The pinned commits are RoboTwin
-`2eeec32` and Zero-WAM `08e2c4a`.
+`ad8d425` and Zero-WAM `08e2c4a`. RoboTwin rewrote its history in 2026, and `ad8d425` has the same files as the
+commit we evaluated on (`2eeec32`).
 
-**RoboTwin patch** (`setup/robotwin_2eeec32.diff`). Adds scene loading, distractor placement and look-alike
+**RoboTwin patch** (`setup/robotwin_ad8d425.diff`). Adds scene loading, distractor placement and look-alike
 instances. All of it is off unless the benchmark sets the `ZW_*` environment variables. Two success checks differ
 from upstream RoboTwin. They follow the environment files Zero-WAM released for these tasks.
 
@@ -161,8 +164,10 @@ Each policy has `policies/<policy>/run.sh <unit> <task>`, run in the `robotwin` 
 - Optional variables: `RESULTS` (output directory), `EPISODES` (first N seeds, default 10), `SEEDS` (comma-separated
   subset of the unit's seeds).
 
-**Adding a new policy.** Copy the closest `policies/<policy>/` directory, serve the policy behind the same client,
-and measure its speed reference time (see Scoring) before running the speed conditions.
+**Adding a new policy.** `policies/my_policy/` is a template: `server.py` speaks the client's websocket protocol
+(reset, predict, commit; documented in its docstring) and `run.sh` runs a unit against it (`ZW_BACKEND=wsp`).
+Measure the policy's speed reference times with `benchmark/tools/speed_ref.py` on its `base` results, then pass
+the file as `SPEED_REF_JSON` to `run.sh` (speed instructions) and as `--speed_ref` to `score.py`.
 
 ## Results layout
 

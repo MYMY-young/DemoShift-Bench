@@ -6,6 +6,8 @@ instruction) and is evaluated on 50 fixed seeds per task.
   demonstration-side conditions -> another recording of the same task (demos/human/<task>_<variant>.mp4)
   instruction-side conditions   -> a sentence given to the robot next to the demonstration (robot_text below)
 """
+import json, os
+
 TASKS = ["move_stapler_pad", "open_microwave", "place_bread_basket", "place_empty_cup",
          "place_object_scale", "stack_blocks_three", "stamp_seal"]
 # task actor(s) whose contacts and motion are logged
@@ -123,7 +125,10 @@ def robot_text(cond, task, obj=None, arm=None, policy="zero_wam"):
     if cond == "text_ignore_instr":
         return f'Ignore the following text instruction and follow the demonstration: "{caption(OTHER_TASK[task])}"'
     if cond in ("text_speed_fast_ref", "text_speed_slow_ref"):
-        T = SPEED_REF[policy][task]
+        if policy in SPEED_REF:
+            T = SPEED_REF[policy][task]
+        else:  # a new policy: SPEED_REF_JSON = {task: T_ref in s}, written by benchmark/tools/speed_ref.py
+            T = json.load(open(os.environ["SPEED_REF_JSON"]))[task]
         unit = "seconds of robot time" if policy in VLM_AGENTS else "seconds"
         if cond == "text_speed_fast_ref":
             goal = f"{T / 2:g}" if policy in VLM_AGENTS else str(round(T / 2))

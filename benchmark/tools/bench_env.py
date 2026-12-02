@@ -27,6 +27,7 @@ Exports
 
 Environment
   POLICY          zero_wam (default), worldscape, astra or opus: selects the reference times of the speed instructions
+  SPEED_REF_JSON  {task: T_ref in s} for a POLICY not in conditions.SPEED_REF (benchmark/tools/speed_ref.py)
   EPISODES        N = keep only the first N seeds of each task's seed list (the objects and arms of those seeds). The
                   reference results use all 50 for Zero-WAM, 30 for WorldScape and 10 for the VLM agents.
 """
