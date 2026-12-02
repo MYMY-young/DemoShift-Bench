@@ -2,16 +2,16 @@
 
 <p align="center">
   <strong>
-    Minyoung Lee<sup>1,*</sup> &nbsp;
-    Zhanpeng Luo<sup>2</sup> &nbsp;
-    Jaehyeon Son<sup>3</sup> &nbsp;
-    Crimson Stambaugh<sup>4</sup> &nbsp;
-    Chuning Zhu<sup>4</sup> &nbsp;
-    Haoquan Fang<sup>5</sup> &nbsp;
-    Ranjay Krishna<sup>4</sup> &nbsp;
-    Zsolt Kira<sup>3</sup> &nbsp;
-    Junsuk Choe<sup>1,&dagger;</sup> &nbsp;
-    Jaemin Cho<sup>2,&dagger;</sup>
+    <a href="https://mymy-young.github.io/">Minyoung Lee</a><sup>1,*</sup> &nbsp;
+    <a href="https://zhanpeng1202.github.io/">Zhanpeng Luo</a><sup>2</sup> &nbsp;
+    <a href="https://jaehyeon-son.github.io/">Jaehyeon Son</a><sup>3</sup> &nbsp;
+    <a href="https://www.linkedin.com/in/crimson-stambaugh/">Crimson Stambaugh</a><sup>4</sup> &nbsp;
+    <a href="https://homes.cs.washington.edu/~zchuning/">Chuning Zhu</a><sup>4</sup> &nbsp;
+    <a href="https://hq-fang.github.io/">Haoquan Fang</a><sup>5</sup> &nbsp;
+    <a href="https://ranjaykrishna.com/index.html">Ranjay Krishna</a><sup>4</sup> &nbsp;
+    <a href="https://faculty.cc.gatech.edu/~zk15/">Zsolt Kira</a><sup>3</sup> &nbsp;
+    <a href="https://junsukchoe.github.io/">Junsuk Choe</a><sup>1,&dagger;</sup> &nbsp;
+    <a href="https://j-min.io/">Jaemin Cho</a><sup>2,&dagger;</sup>
   </strong>
   <br>
   <sup>1</sup>Sogang University &nbsp;&middot;&nbsp; <sup>2</sup>Johns Hopkins University &nbsp;&middot;&nbsp;
