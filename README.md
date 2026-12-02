@@ -1,5 +1,9 @@
 # DemoShift-Bench
 
+[![Project Page](https://img.shields.io/badge/Project-Page-blue)](https://demoshift.github.io/)
+<!-- After the arXiv release, uncomment the badge below and replace XXXX.XXXXX with the arXiv ID. -->
+<!-- [![Paper](https://img.shields.io/badge/Paper-arXiv-b31b1b)](https://arxiv.org/abs/XXXX.XXXXX) -->
+
 DemoShift-Bench evaluates robot policies that learn a task from a single human demonstration video. It runs on
 seven unseen RoboTwin 2.0 tasks with 50 fixed seeds per task. Each condition changes one factor relative to the
 reference: the camera that films the demonstration, the robot's scene, or an extra sentence in the robot
@@ -10,6 +14,7 @@ instruction.
 3. [Evaluating Your Own Policy](#evaluating-your-own-policy)
 4. [Scoring](#scoring)
 5. [Reference Results](#reference-results)
+6. [Citation](#citation)
 
 [AGENTS.md](AGENTS.md) documents the details: the condition table, unit names, scene files, scoring rules and output
 formats.
@@ -191,6 +196,19 @@ Success rate (%) averaged over the seven tasks. Seeds per task: Zero-WAM 50, Wor
 | Arm | 32.3 | 29.5 | 70.0 | 64.3 |
 | Random video | 23.1 | -- | 65.7 | 62.9 |
 | Random instruction | 41.7 | -- | 70.0 | 64.3 |
+
+## Citation
+
+<!-- After the arXiv release, add eprint = {XXXX.XXXXX}, archivePrefix = {arXiv}, primaryClass = {cs.RO} and the arXiv url. -->
+
+```bibtex
+@misc{lee2026demoshift,
+  title = {DemoShift-Bench: Are In-Context Learning Robot Policies Ready Beyond Curated Demonstrations?},
+  author = {Lee, Minyoung and Luo, Zhanpeng and Son, Jaehyeon and Stambaugh, Crimson and Zhu, Chuning and Fang, Haoquan and Krishna, Ranjay and Kira, Zsolt and Choe, Junsuk and Cho, Jaemin},
+  year = {2026},
+  url = {https://demoshift.github.io/}
+}
+```
 
 ## License
 
