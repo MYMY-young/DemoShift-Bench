@@ -1,8 +1,31 @@
-# DemoShift-Bench
+<h1 align="center">DemoShift-Bench:<br>Are In-Context Learning Robot Policies Ready Beyond Curated Demonstrations?</h1>
 
-[![Project Page](https://img.shields.io/badge/Project-Page-blue)](https://demoshift.github.io/)
-<!-- After the arXiv release, uncomment the badge below and replace XXXX.XXXXX with the arXiv ID. -->
-<!-- [![Paper](https://img.shields.io/badge/Paper-arXiv-b31b1b)](https://arxiv.org/abs/XXXX.XXXXX) -->
+<p align="center">
+  <strong>
+    Minyoung Lee<sup>1,*</sup> &nbsp;
+    Zhanpeng Luo<sup>2</sup> &nbsp;
+    Jaehyeon Son<sup>3</sup> &nbsp;
+    Crimson Stambaugh<sup>4</sup> &nbsp;
+    Chuning Zhu<sup>4</sup> &nbsp;
+    Haoquan Fang<sup>5</sup> &nbsp;
+    Ranjay Krishna<sup>4</sup> &nbsp;
+    Zsolt Kira<sup>3</sup> &nbsp;
+    Junsuk Choe<sup>1,&dagger;</sup> &nbsp;
+    Jaemin Cho<sup>2,&dagger;</sup>
+  </strong>
+  <br>
+  <sup>1</sup>Sogang University &nbsp;&middot;&nbsp; <sup>2</sup>Johns Hopkins University &nbsp;&middot;&nbsp;
+  <sup>3</sup>Georgia Institute of Technology &nbsp;&middot;&nbsp; <sup>4</sup>University of Washington &nbsp;&middot;&nbsp;
+  <sup>5</sup>NVIDIA
+  <br>
+  <sup>*</sup>Work done during a research visit at Johns Hopkins University &nbsp;&nbsp; <sup>&dagger;</sup>Corresponding authors
+</p>
+
+<p align="center">
+  <a href="https://demoshift.github.io/"><img src="https://img.shields.io/badge/Project-Page-blue" alt="Project page"></a>
+  <!-- After the arXiv release, uncomment the badge below and replace XXXX.XXXXX with the arXiv ID. -->
+  <!-- <a href="https://arxiv.org/abs/XXXX.XXXXX"><img src="https://img.shields.io/badge/Paper-arXiv-b31b1b" alt="Paper"></a> -->
+</p>
 
 DemoShift-Bench evaluates robot policies that learn a task from a single human demonstration video. It runs on
 seven unseen RoboTwin 2.0 tasks with 50 fixed seeds per task. Each condition changes one factor relative to the
