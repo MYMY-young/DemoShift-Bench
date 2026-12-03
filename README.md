@@ -203,22 +203,22 @@ Success rate (%) averaged over the seven tasks. Seeds per task: Zero-WAM 50, Wor
 
 | Condition | Zero-WAM | WorldScape + Caption | GPT-6 Astra | Claude Opus 5.5 |
 | --- | ---: | ---: | ---: | ---: |
-| Human demo (reference) | 39.9 | 36.2 | 67.1 | 68.6 |
+| Human Demo (reference) | 39.9 | 36.2 | 67.1 | 68.6 |
 | Top-View | 44.0 | 38.1 | 77.1 | 74.3 |
 | Close 3rd-Person | 35.7 | 30.5 | 72.9 | 62.9 |
 | Distant 3rd-Person | 36.6 | 43.8 | 68.6 | 75.7 |
 | Handheld Moving | 34.3 | 38.1 | 62.9 | 67.1 |
 | 2x Speed Instruction | 4.9 | 17.1 | 44.3 | 34.3 |
 | 0.5x Speed Instruction | 10.9 | 8.1 | 20.0 | 18.6 |
-| Distractors in the Demo | 36.0 | 35.2 | 61.4 | 70.0 |
-| Object ambiguity (seen) | 30.9 | 28.1 | 64.3 | 70.0 |
-| Object ambiguity (unseen) | 32.6 | 30.0 | 60.0 | 62.9 |
-| Instance ambiguity | 19.4 | 10.0 | 52.9 | 70.0 |
+| In Demo | 36.0 | 35.2 | 61.4 | 70.0 |
+| Object Ambiguity (Seen) | 30.9 | 28.1 | 64.3 | 70.0 |
+| Object Ambiguity (Unseen) | 32.6 | 30.0 | 60.0 | 62.9 |
+| Instance Ambiguity | 19.4 | 10.0 | 52.9 | 70.0 |
 | Repeat | 2.9 | 0.0 | 28.6 | 42.9 |
 | No Collision | 10.0 | 1.0 | 8.6 | 12.9 |
 | Arm | 32.3 | 29.5 | 70.0 | 64.3 |
-| Random video | 23.1 | -- | 65.7 | 62.9 |
-| Random instruction | 41.7 | -- | 70.0 | 64.3 |
+| Random Video | 23.1 | -- | 65.7 | 62.9 |
+| Random Instruction | 41.7 | -- | 70.0 | 64.3 |
 
 ## Citation
 
