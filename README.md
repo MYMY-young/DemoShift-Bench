@@ -14,8 +14,8 @@
     <a href="https://j-min.io/">Jaemin Cho</a><sup>2,&dagger;</sup>
   </strong>
   <br>
-  <sup>1</sup>Sogang University &nbsp;&middot;&nbsp; <sup>2</sup>Johns Hopkins University &nbsp;&middot;&nbsp;
-  <sup>3</sup>Georgia Institute of Technology &nbsp;&middot;&nbsp; <sup>4</sup>University of Washington &nbsp;&middot;&nbsp;
+  <sup>1</sup>Sogang University &nbsp;&nbsp;&nbsp; <sup>2</sup>Johns Hopkins University &nbsp;&nbsp;&nbsp;
+  <sup>3</sup>Georgia Institute of Technology &nbsp;&nbsp;&nbsp; <sup>4</sup>University of Washington &nbsp;&nbsp;&nbsp;
   <sup>5</sup>NVIDIA
   <br>
   <sup>*</sup>Work done during a research visit at Johns Hopkins University &nbsp;&nbsp; <sup>&dagger;</sup>Corresponding authors
