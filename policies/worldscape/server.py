@@ -26,7 +26,7 @@ import numpy as np
 ap = argparse.ArgumentParser()
 ap.add_argument("--ckpt", required=True); ap.add_argument("--port", type=int, default=29700)
 ap.add_argument("--wsp_root", default=os.environ.get("WSP_ROOT"), help="WorldScape-Policy checkout")
-ap.add_argument("--zero_wam", default=os.environ.get("ZERO_WAM_ROOT"), help="Zero-WAM checkout (message packing)")
+ap.add_argument("--zero_wam", default=os.environ.get("ZERO_WAM_ROOT") or os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "third_party", "Zero-WAM"), help="Zero-WAM checkout (message packing)")
 ap.add_argument("--seed", type=int, default=0); ap.add_argument("--demo_hw", default="240,320")
 a = ap.parse_args()
 os.environ["WSP_ACTION_SPACE"] = "eef"

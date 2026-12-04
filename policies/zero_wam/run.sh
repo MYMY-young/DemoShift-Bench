@@ -3,13 +3,13 @@
 #
 #   bash policies/zero_wam/run.sh <unit> <task>
 #
-# Required: ROBOTWIN_ROOT, ZERO_WAM_ROOT (patched checkouts), LATENT_ROOT (output of make_latents.py)
+# Required: LATENT_ROOT (output of make_latents.py)
 # Optional: PORT (default 29056, the default of Zero-WAM's launch_server.sh), RESULTS (default results/zero_wam),
 #           EPISODES (first N seeds per task only), START_SEED (skip the seeds below it, to resume a unit)
 set -e
 unit=$1 task=$2
-here=$(cd "$(dirname "$0")" && pwd)
-: "${ROBOTWIN_ROOT:?set ROBOTWIN_ROOT}" "${ZERO_WAM_ROOT:?set ZERO_WAM_ROOT}"
+here=$(cd "$(dirname "$0")" && pwd); repo=$(cd "$here/../.." && pwd)
+source "$repo/setup/paths.sh"   # ROBOTWIN_ROOT, ZERO_WAM_ROOT default to third_party/
 RESULTS=$(realpath -m "${RESULTS:-results/zero_wam}")
 
 eval "$(python "$here/../../benchmark/tools/bench_env.py" "$unit" "$task")"

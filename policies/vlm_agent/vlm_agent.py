@@ -17,8 +17,8 @@ Run through policies/vlm_agent/run.sh, which sets the scene variables of the uni
 Each episode writes <out>/seed<seed>/episode.json, rollout_<ok|fail>.mp4 and the images of every query.
 """
 import argparse, json, os, re, sys, time, traceback
-RT = os.environ.get("ROBOTWIN_ROOT")
-assert RT and os.path.isdir(os.path.join(RT, "envs")), "set ROBOTWIN_ROOT to the patched RoboTwin checkout"
+RT = os.environ.get("ROBOTWIN_ROOT") or os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "third_party", "RoboTwin")
+assert RT and os.path.isdir(os.path.join(RT, "envs")), "run setup/install.sh, or set ROBOTWIN_ROOT to a patched RoboTwin checkout"
 sys.path.insert(0, RT); os.chdir(RT)
 import numpy as np, yaml, cv2, imageio, av, transforms3d as t3d
 from envs import CONFIGS_PATH

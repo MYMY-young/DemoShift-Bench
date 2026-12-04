@@ -6,13 +6,12 @@
 # The policy sees no video. Its instruction is the caption Qwen3-VL wrote from the unit's demonstration
 # (demos/captions_qwen.json) followed by the unit's robot instruction, if any.
 #
-# Required: ROBOTWIN_ROOT, ZERO_WAM_ROOT (patched checkouts; the benchmark client lives in Zero-WAM)
 # Optional: PORT (default 29700), RESULTS (default results/worldscape), EPISODES (default 30: first 30 seeds per task),
 #           START_SEED (skip the seeds below it, to resume a unit)
 set -e
 unit=$1 task=$2
-here=$(cd "$(dirname "$0")" && pwd)
-: "${ROBOTWIN_ROOT:?set ROBOTWIN_ROOT}" "${ZERO_WAM_ROOT:?set ZERO_WAM_ROOT}"
+here=$(cd "$(dirname "$0")" && pwd); repo=$(cd "$here/../.." && pwd)
+source "$repo/setup/paths.sh"   # ROBOTWIN_ROOT, ZERO_WAM_ROOT default to third_party/
 RESULTS=$(realpath -m "${RESULTS:-results/worldscape}")
 
 export POLICY=worldscape EPISODES=${EPISODES:-30}

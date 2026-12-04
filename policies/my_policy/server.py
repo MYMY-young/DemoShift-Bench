@@ -1,6 +1,9 @@
-"""Template policy server. Copy this file, replace `MyPolicy` with your model, and run it next to run.sh.
+"""Policy server for your own policy. eval.py starts it for you:
 
-  python policies/my_policy/server.py --zero_wam $ZERO_WAM_ROOT --port 29800
+  python eval.py --policy path/to/file.py:ClassName
+
+Your class needs reset(instruction, demo) and predict(obs_list) -> actions [n, D], and may define commit(finished),
+`interval` (observation_interval, default 4). my_policy.py is a working template that holds the robot still.
 
 The benchmark client (patched Zero-WAM, run by run.sh) connects over a websocket and sends msgpack messages:
 
@@ -21,8 +24,6 @@ Grippers go from 0 (closed) to 1 (open). Each observation is a dict:
   obs["joint_action"]["vector"]                                              current joint state, 14 values
   obs["endpose"], obs["ee_raw"]                                              end-effector poses (ACTION=ee only)
 
-As written, the server holds the current joint state, so the robot stays still. It is useful to check the setup:
-every unit should run to its step limit and score 0.
 """
 import argparse, os, sys, traceback
 
@@ -30,7 +31,8 @@ import numpy as np
 
 ap = argparse.ArgumentParser()
 ap.add_argument("--port", type=int, default=29800)
-ap.add_argument("--zero_wam", default=os.environ.get("ZERO_WAM_ROOT"), help="Zero-WAM checkout (message packing)")
+ap.add_argument("--policy", help="file.py:ClassName (default: MyPolicy below)")
+ap.add_argument("--zero_wam", default=os.environ.get("ZERO_WAM_ROOT") or os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "third_party", "Zero-WAM"), help="Zero-WAM checkout (message packing)")
 a = ap.parse_args()
 assert a.zero_wam, "--zero_wam or ZERO_WAM_ROOT is required"
 sys.path.insert(0, os.path.join(a.zero_wam, "evaluation", "robotwin"))
@@ -39,25 +41,18 @@ import websockets.sync.server
 from msgpack_numpy import Packer, unpackb  # Zero-WAM's copy, the same packing the client uses
 
 
-class MyPolicy:
-    """Replace with your model. One instance serves one episode at a time."""
-
-    chunk = 16          # actions returned per predict
-    interval = 4        # observation_interval: sample an observation every `interval` actions
-
-    def reset(self, instruction, demo):
-        self.instruction, self.demo = instruction, demo   # load and encode the demonstration video here
-
-    def predict(self, obs_list):
-        current = obs_list[-1]
-        q = np.asarray(current["joint_action"]["vector"], dtype=np.float64)
-        return np.repeat(q[None], self.chunk, axis=0)      # [chunk, 14]: hold still
-
-    def commit(self, finished):
-        pass                                               # update any memory of the executed chunk here
-
-
-policy, packer = MyPolicy(), Packer()
+if a.policy:
+    import importlib.util
+    path, cls = a.policy.rsplit(":", 1)
+    spec = importlib.util.spec_from_file_location("user_policy", os.path.abspath(path))
+    mod = importlib.util.module_from_spec(spec); sys.path.insert(0, os.path.dirname(os.path.abspath(path)))
+    spec.loader.exec_module(mod)
+    policy = getattr(mod, cls)()
+else:
+    sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+    from my_policy import MyPolicy
+    policy = MyPolicy()
+packer = Packer()
 
 
 def handler(ws):
@@ -69,9 +64,9 @@ def handler(ws):
                 policy.reset(req.get("instruction", ""), req.get("demo", ""))
                 res = {"ok": True}
             elif req["op"] == "predict":
-                res = {"actions": policy.predict(req["obs"]), "observation_interval": policy.interval}
+                res = {"actions": policy.predict(req["obs"]), "observation_interval": getattr(policy, "interval", 4)}
             elif req["op"] == "commit":
-                policy.commit(bool(req.get("finished", False)))
+                if hasattr(policy, "commit"): policy.commit(bool(req.get("finished", False)))
                 res = {"ok": True}
             else:
                 raise ValueError(f"unknown op {req['op']!r}")

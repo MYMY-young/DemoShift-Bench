@@ -13,7 +13,9 @@ RoboTwin 2.0 with the bimanual Aloha-AgileX robot.
 
 | Path | Contents |
 |---|---|
-| `INSTALL.md` | installation, pinned commits, patches |
+| `eval.py` | one entry point: starts the policy server, runs the selected units, scores the results |
+| `setup/install.sh` | installs everything into one conda env, clones RoboTwin and Zero-WAM into `third_party/` |
+| `setup/paths.sh` | default locations (`third_party/`), sourced by every run script |
 | `benchmark/seeds.json` | 50 evaluation seeds per task |
 | `benchmark/between_seeds.json` | seeds of the no-collision layouts |
 | `benchmark/scenes/` | distractor poses per condition, task and seed |
@@ -31,7 +33,7 @@ RoboTwin 2.0 with the bimanual Aloha-AgileX robot.
 | `policies/zero_wam/` | demonstration encoder, demonstration map, run script |
 | `policies/worldscape/` | policy server, run script |
 | `policies/vlm_agent/` | agent loop, run script |
-| `policies/my_policy/` | template server and run script for a new policy |
+| `policies/my_policy/` | template policy (`my_policy.py`), its server and run script |
 | `setup/` | patches for RoboTwin and Zero-WAM, OIDN loader for SAPIEN |
 
 ## Tasks
@@ -109,7 +111,8 @@ that the scenes match their files. `--expert` also runs the scripted expert in e
 
 ## Patches
 
-`setup/apply_patches.sh <RoboTwin dir> <Zero-WAM dir>` applies both patches. The pinned commits are RoboTwin
+`setup/install.sh` clones both projects into `third_party/` and applies the patches with
+`setup/apply_patches.sh <RoboTwin dir> <Zero-WAM dir>`. The pinned commits are RoboTwin
 `ad8d425` and Zero-WAM `08e2c4a`. RoboTwin rewrote its history in 2026, and `ad8d425` has the same files as the
 commit we evaluated on (`2eeec32`).
 
@@ -127,8 +130,9 @@ installed even when only other policies are evaluated.
 
 ## Policies
 
-Each policy has `policies/<policy>/run.sh <unit> <task>`, run in the `robotwin` environment. Results go to
-`results/<policy>/<unit>/`.
+`eval.py --policy <policy>` runs a policy. Underneath, each policy has `policies/<policy>/run.sh <unit> <task>`, which
+runs one unit against a running server. Results go to `results/<policy>/<unit>/`. Paths default to `third_party/`
+(`setup/paths.sh`), and `ROBOTWIN_ROOT` / `ZERO_WAM_ROOT` override them.
 
 | Policy | Seeds per task | Server | Sees the video |
 |---|---|---|---|
@@ -138,8 +142,9 @@ Each policy has `policies/<policy>/run.sh <unit> <task>`, run in the `robotwin` 
 
 **Zero-WAM.**
 
-- Encode the demonstrations once with `policies/zero_wam/make_latents.py`, then pass `LATENT_ROOT` to `run.sh`.
-- Set `ZW_ATTN_MODE=torch` on the server if flash attention is not available.
+- `eval.py` encodes the demonstrations once with `policies/zero_wam/make_latents.py` (into `latents/`) and passes
+  `LATENT_ROOT` to `run.sh`.
+- `setup/paths.sh` sets `ZW_ATTN_MODE=torch`, since `setup/install.sh` does not install flash attention.
 - Guidance: video -1, action 1, demonstration 5 (the official settings). `run.sh` sets them. Instruction conditions
   switch the video guidance to 1 so that the robot instruction reaches the model.
 
@@ -165,10 +170,12 @@ Each policy has `policies/<policy>/run.sh <unit> <task>`, run in the `robotwin` 
 - Optional variables: `RESULTS` (output directory), `EPISODES` (first N seeds, default 10), `SEEDS` (comma-separated
   subset of the unit's seeds).
 
-**Adding a new policy.** `policies/my_policy/` is a template: `server.py` speaks the client's websocket protocol
-(reset, predict, commit; documented in its docstring) and `run.sh` runs a unit against it (`ZW_BACKEND=wsp`).
-Measure the policy's speed reference times with `benchmark/tools/speed_ref.py` on its `base` results, then pass
-the file as `SPEED_REF_JSON` to `run.sh` (speed instructions) and as `--speed_ref` to `score.py`.
+**Adding a new policy.** Write a class with `reset(instruction, demo)` and `predict(obs_list)` (template:
+`policies/my_policy/my_policy.py`) and run `python eval.py --policy file.py:ClassName`. `eval.py` serves the class
+with `policies/my_policy/server.py`, which speaks the client's websocket protocol (reset, predict, commit; see its
+docstring), and runs units with `policies/my_policy/run.sh` (`ZW_BACKEND=wsp`). Before the speed units it measures
+the policy's reference times with `benchmark/tools/speed_ref.py` on its `base` results and passes them as
+`SPEED_REF_JSON` to `run.sh` and as `--speed_ref` to `score.py`.
 
 ## Results layout
 

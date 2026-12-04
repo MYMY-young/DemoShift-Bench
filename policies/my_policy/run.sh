@@ -3,7 +3,6 @@
 #
 #   bash policies/my_policy/run.sh <unit> <task>
 #
-# Required: ROBOTWIN_ROOT, ZERO_WAM_ROOT (patched checkouts; the benchmark client lives in Zero-WAM)
 # Optional: NAME (results/<NAME>, default my_policy), PORT (default 29800), ACTION (qpos or ee, default qpos),
 #           VIDEO (1 = send the demonstration video, default 1; 0 = text only),
 #           EPISODES (first N seeds per task), START_SEED (skip the seeds below it, to resume a unit),
@@ -14,7 +13,7 @@
 set -e
 unit=$1 task=$2
 here=$(cd "$(dirname "$0")" && pwd); repo=$(cd "$here/../.." && pwd)
-: "${ROBOTWIN_ROOT:?set ROBOTWIN_ROOT}" "${ZERO_WAM_ROOT:?set ZERO_WAM_ROOT}"
+source "$repo/setup/paths.sh"   # ROBOTWIN_ROOT, ZERO_WAM_ROOT default to third_party/
 NAME=${NAME:-my_policy}
 RESULTS=$(realpath -m "${RESULTS:-results/$NAME}")
 case "$unit" in text_speed_*) [ -n "$SPEED_REF_JSON" ] || { echo "speed units need SPEED_REF_JSON"; exit 1; };; esac

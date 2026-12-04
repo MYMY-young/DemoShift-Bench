@@ -15,8 +15,8 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 import bench_env, conditions as C
 
-RT = os.environ.get("ROBOTWIN_ROOT")
-assert RT and os.path.isdir(os.path.join(RT, "envs")), "set ROBOTWIN_ROOT to the patched RoboTwin checkout"
+RT = os.environ.get("ROBOTWIN_ROOT") or os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "third_party", "RoboTwin")
+assert RT and os.path.isdir(os.path.join(RT, "envs")), "run setup/install.sh, or set ROBOTWIN_ROOT to a patched RoboTwin checkout"
 sys.path.insert(0, RT); os.chdir(RT)
 import numpy as np, yaml
 from envs import CONFIGS_PATH

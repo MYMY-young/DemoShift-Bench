@@ -6,14 +6,13 @@
 #
 # AGENT selects the speed reference durations (benchmark/tools/conditions.py SPEED_REF): astra or opus.
 #
-# Required: ROBOTWIN_ROOT (patched checkout)
 # Optional: RESULTS (default results/$AGENT), EPISODES (first N seeds per task, default 10), SEEDS (comma-separated
 #           subset of the unit's seeds)
 set -e
 unit=$1 task=$2
 here=$(cd "$(dirname "$0")" && pwd)
 repo=$(cd "$here/../.." && pwd)
-: "${ROBOTWIN_ROOT:?set ROBOTWIN_ROOT}"
+source "$repo/setup/paths.sh"   # ROBOTWIN_ROOT, ZERO_WAM_ROOT default to third_party/
 AGENT=${AGENT:-astra}
 case "$AGENT" in astra|opus) ;; *) echo "AGENT must be astra or opus"; exit 1 ;; esac
 RESULTS=$(realpath -m "${RESULTS:-results/$AGENT}")
