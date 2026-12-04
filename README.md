@@ -48,7 +48,7 @@ conda create -n demoshift python=3.10 -y && conda activate demoshift
 bash setup/install.sh
 ```
 
-The script clones RoboTwin 2.0 and Zero-WAM into `third_party/` at the tested commits, applies the benchmark
+The script clones RoboTwin 2.0 and Zero-WAM into `third_party/`, applies the benchmark
 patches, installs the packages, and downloads the simulator assets and the Zero-WAM checkpoint (about 50 GB).
 
 ## Quick Start
