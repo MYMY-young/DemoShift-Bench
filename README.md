@@ -16,7 +16,7 @@
   <br>
   <sup>1</sup>Sogang University &nbsp; <sup>2</sup>Johns Hopkins University &nbsp;
   <sup>3</sup>Georgia Institute of Technology &nbsp; <sup>4</sup>University of Washington &nbsp;
-  <sup>5</sup>NVIDIA
+  <sup>5</sup>Stanford University
   <br>
   <sup>*</sup>Work done during a research visit at Johns Hopkins University &nbsp;&nbsp; <sup>&dagger;</sup>Corresponding authors
 </p>
