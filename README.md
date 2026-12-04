@@ -73,7 +73,7 @@ The VLM agents run the same way with `--policy astra` or `--policy opus`, after 
 
 Copy `policies/my_policy/my_policy.py` and fill in two methods. `reset()` receives the demonstration video and the
 instruction at the start of each episode. `predict()` receives the robot's camera images and joint state and returns
-a chunk of joint targets. The template holds the robot still, so it is a quick way to check the setup.
+a chunk of joint targets.
 
 ```bash
 python eval.py --policy policies/my_policy/my_policy.py:MyPolicy --task place_empty_cup --condition base --episodes 2
