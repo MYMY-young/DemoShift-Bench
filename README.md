@@ -23,8 +23,7 @@
 
 <p align="center">
   <a href="https://demoshift.github.io/"><img src="https://img.shields.io/badge/Project-Page-blue" alt="Project page"></a>
-  <!-- After the arXiv release, uncomment the badge below and replace XXXX.XXXXX with the arXiv ID. -->
-  <!-- <a href="https://arxiv.org/abs/XXXX.XXXXX"><img src="https://img.shields.io/badge/Paper-arXiv-b31b1b" alt="Paper"></a> -->
+  <a href="https://arxiv.org/abs/2612.08887"><img src="https://img.shields.io/badge/arXiv-2612.08887-b31b1b" alt="arXiv"></a>
 </p>
 
 DemoShift-Bench evaluates robot policies that learn a task from a single human demonstration video. It runs on
@@ -110,14 +109,15 @@ Success rate (%) averaged over the seven tasks. Seeds per task: Zero-WAM 50, Wor
 
 ## Citation
 
-<!-- After the arXiv release, add eprint = {XXXX.XXXXX}, archivePrefix = {arXiv}, primaryClass = {cs.RO} and the arXiv url. -->
-
 ```bibtex
 @misc{lee2026demoshift,
   title = {DemoShift-Bench: Are In-Context Learning Robot Policies Ready Beyond Curated Demonstrations?},
   author = {Lee, Minyoung and Luo, Zhanpeng and Son, Jaehyeon and Stambaugh, Crimson and Zhu, Chuning and Fang, Haoquan and Krishna, Ranjay and Kira, Zsolt and Choe, Junsuk and Cho, Jaemin},
   year = {2026},
-  url = {https://demoshift.github.io/}
+  eprint = {2612.08887},
+  archivePrefix = {arXiv},
+  primaryClass = {cs.RO},
+  url = {https://arxiv.org/abs/2612.08887}
 }
 ```
 
